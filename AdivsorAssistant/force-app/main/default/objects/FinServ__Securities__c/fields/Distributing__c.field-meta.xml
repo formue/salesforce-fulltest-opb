@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Distributing__c</fullName>
+    <label>Distributing</label>
+    <description>Whether the share class is distributing. Maintained in the Formue IM process. Consider consolidating with Accumulating into a single picklist.</description>
+    <inlineHelpText>Check if this share class distributes income.</inlineHelpText>
+    <type>Checkbox</type>
+    <defaultValue>false</defaultValue>
+</CustomField>

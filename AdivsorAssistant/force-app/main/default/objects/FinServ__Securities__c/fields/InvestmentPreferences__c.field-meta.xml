@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>InvestmentPreferences__c</fullName>
+    <label>Investment Preferences</label>
+    <description>Investment preference tags for the security. Maintained in the Formue IM process. Value labels adjusted to remove characters not allowed in picklist value names.</description>
+    <inlineHelpText>Select all investment preference tags that apply.</inlineHelpText>
+    <type>MultiselectPicklist</type>
+    <visibleLines>6</visibleLines>
+    <valueSet>
+        <restricted>false</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Developed markets</fullName><default>false</default><label>Developed markets</label></value>
+            <value><fullName>Developed markets currency hedged</fullName><default>false</default><label>Developed markets currency hedged</label></value>
+            <value><fullName>Emerging markets</fullName><default>false</default><label>Emerging markets</label></value>
+            <value><fullName>Global Active</fullName><default>false</default><label>Global Active</label></value>
+            <value><fullName>Sustainability focus</fullName><default>false</default><label>Sustainability focus</label></value>
+            <value><fullName>Global High Yield</fullName><default>false</default><label>Global High Yield</label></value>
+            <value><fullName>High Yield bonds home market</fullName><default>false</default><label>High Yield bonds home market</label></value>
+            <value><fullName>Home market</fullName><default>false</default><label>Home market</label></value>
+            <value><fullName>Home market bonds IG</fullName><default>false</default><label>Home market bonds IG</label></value>
+            <value><fullName>Home market index</fullName><default>false</default><label>Home market index</label></value>
+            <value><fullName>Hedge funds</fullName><default>false</default><label>Hedge funds</label></value>
+            <value><fullName>Real assets</fullName><default>false</default><label>Real assets</label></value>
+            <value><fullName>Infrastructure</fullName><default>false</default><label>Infrastructure</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>MetadataSource__c</fullName>
+    <label>Metadata Source</label>
+    <description>Source system used to fetch new information for this security (e.g. Morningstar).</description>
+    <inlineHelpText>Enter the source system used to refresh this security's data.</inlineHelpText>
+    <type>Text</type>
+    <length>255</length>
+</CustomField>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Reports__c</fullName>
+    <label>Reports</label>
+    <description>URLs to report documents for the security. Sourced from Morningstar. Stored as a list of URLs; consider a child object if per-document publish dates are needed.</description>
+    <inlineHelpText>Enter one report URL per line.</inlineHelpText>
+    <type>LongTextArea</type>
+    <length>32768</length>
+    <visibleLines>5</visibleLines>
+</CustomField>

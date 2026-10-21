@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Auditor__c</fullName>
+    <label>Auditor</label>
+    <description>Auditor of the fund. Free text sourced from Morningstar.</description>
+    <inlineHelpText>Enter the name of the fund auditor.</inlineHelpText>
+    <type>TextArea</type>
+</CustomField>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>StrategyAvailability__c</fullName>
+    <label>Strategy Availability</label>
+    <description>Strategies the security is available for. Maintained in the Formue IM process. Authored as Long Text Area because the strategy value set is not yet defined - convert to a multi-select picklist once values are confirmed.</description>
+    <inlineHelpText>List the strategies this security is available for.</inlineHelpText>
+    <type>LongTextArea</type>
+    <length>32768</length>
+    <visibleLines>4</visibleLines>
+</CustomField>

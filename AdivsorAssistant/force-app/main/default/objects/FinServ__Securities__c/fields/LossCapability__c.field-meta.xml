@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>LossCapability__c</fullName>
+    <label>Loss Capability</label>
+    <description>EMT 3 - investor financial situation with focus on ability to bear losses. Sourced from Morningstar.</description>
+    <inlineHelpText>Select all loss-capability categories that apply to the target market.</inlineHelpText>
+    <type>MultiselectPicklist</type>
+    <visibleLines>4</visibleLines>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Cannot bear capital loss</fullName><default>false</default><label>Cannot bear capital loss</label></value>
+            <value><fullName>Limited capital loss level</fullName><default>false</default><label>Limited capital loss level</label></value>
+            <value><fullName>Can bear limited capital loss</fullName><default>false</default><label>Can bear limited capital loss</label></value>
+            <value><fullName>No need for capital guarantee</fullName><default>false</default><label>No need for capital guarantee</label></value>
+            <value><fullName>Can bear loss beyond capital</fullName><default>false</default><label>Can bear loss beyond capital</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

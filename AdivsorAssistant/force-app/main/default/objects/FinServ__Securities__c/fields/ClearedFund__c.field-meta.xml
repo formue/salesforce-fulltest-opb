@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>ClearedFund__c</fullName>
+    <label>Cleared Fund</label>
+    <description>Whether the fund is cleared. Maintained in the Formue IM process.</description>
+    <inlineHelpText>Check if this fund is cleared.</inlineHelpText>
+    <type>Checkbox</type>
+    <defaultValue>false</defaultValue>
+</CustomField>

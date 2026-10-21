@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>KIDPRIIPsDocuments__c</fullName>
+    <label>KID/PRIIPs Documents</label>
+    <description>URLs to KID/PRIIPs documents for the security. Sourced from Morningstar. Stored as a list of URLs; consider a child object if per-document publish dates are needed.</description>
+    <inlineHelpText>Enter one KID/PRIIPs document URL per line.</inlineHelpText>
+    <type>LongTextArea</type>
+    <length>32768</length>
+    <visibleLines>5</visibleLines>
+</CustomField>

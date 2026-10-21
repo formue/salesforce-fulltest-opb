@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SECapitalInsuranceEligible__c</fullName>
+    <label>SE Capital Insurance Eligible</label>
+    <description>Whether the security is eligible for SE capital insurance accounts. Relates to Financial Account Type.</description>
+    <inlineHelpText>Check if this security is eligible for SE capital insurance accounts.</inlineHelpText>
+    <type>Checkbox</type>
+    <defaultValue>false</defaultValue>
+</CustomField>

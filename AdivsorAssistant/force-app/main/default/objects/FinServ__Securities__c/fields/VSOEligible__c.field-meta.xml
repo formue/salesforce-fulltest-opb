@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>VSOEligible__c</fullName>
+    <label>VSO Eligible</label>
+    <description>Whether the security is eligible for VSO accounts. Relates to Financial Account Type.</description>
+    <inlineHelpText>Check if this security is eligible for VSO accounts.</inlineHelpText>
+    <type>Checkbox</type>
+    <defaultValue>false</defaultValue>
+</CustomField>

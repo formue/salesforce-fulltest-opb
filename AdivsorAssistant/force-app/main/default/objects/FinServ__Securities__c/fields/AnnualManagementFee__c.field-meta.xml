@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>AnnualManagementFee__c</fullName>
+    <label>Annual Management Fee</label>
+    <description>Yearly management fee for the security. Maintained in the Formue IM process, may be maintained outside APX.</description>
+    <inlineHelpText>Enter the annual management fee as a percentage.</inlineHelpText>
+    <type>Percent</type>
+    <precision>8</precision>
+    <scale>4</scale>
+</CustomField>

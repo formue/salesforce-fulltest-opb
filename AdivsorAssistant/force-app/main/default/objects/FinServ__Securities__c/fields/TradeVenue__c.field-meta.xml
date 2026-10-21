@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>TradeVenue__c</fullName>
+    <label>Trade Venue</label>
+    <description>Where the order is sent (e.g. Fundsettle or another bank). Maintained in the Formue IM process. Provisional value set - confirm venues with the business.</description>
+    <inlineHelpText>Select the venue the order is routed to.</inlineHelpText>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>false</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Fundsettle</fullName><default>false</default><label>Fundsettle</label></value>
+            <value><fullName>Other bank</fullName><default>false</default><label>Other bank</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

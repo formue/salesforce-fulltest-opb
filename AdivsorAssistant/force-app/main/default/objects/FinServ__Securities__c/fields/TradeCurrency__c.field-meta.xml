@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>TradeCurrency__c</fullName>
+    <label>Trade Currency</label>
+    <description>Currency the security trades in. Sourced from APX/Salesforce.</description>
+    <inlineHelpText>Select the ISO currency the security is traded in.</inlineHelpText>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>true</sorted>
+            <value><fullName>NOK</fullName><default>false</default><label>NOK</label></value>
+            <value><fullName>SEK</fullName><default>false</default><label>SEK</label></value>
+            <value><fullName>DKK</fullName><default>false</default><label>DKK</label></value>
+            <value><fullName>EUR</fullName><default>false</default><label>EUR</label></value>
+            <value><fullName>USD</fullName><default>false</default><label>USD</label></value>
+            <value><fullName>GBP</fullName><default>false</default><label>GBP</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

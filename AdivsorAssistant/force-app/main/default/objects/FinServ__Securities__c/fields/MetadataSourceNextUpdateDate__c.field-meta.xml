@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>MetadataSourceNextUpdateDate__c</fullName>
+    <label>Metadata Source Next Update Date</label>
+    <description>Date the security's metadata is next scheduled to be refreshed from the source system.</description>
+    <inlineHelpText>Date this security's data is next scheduled to refresh.</inlineHelpText>
+    <type>Date</type>
+</CustomField>

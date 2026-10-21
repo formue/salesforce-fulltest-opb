@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>ClientGoalsNeeds__c</fullName>
+    <label>Client Goals and Needs</label>
+    <description>EMT 5 - target market client goals and needs. Sourced from Morningstar.</description>
+    <inlineHelpText>Select the primary client goal this security serves.</inlineHelpText>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Preservation</fullName><default>false</default><label>Preservation</label></value>
+            <value><fullName>Hedging</fullName><default>false</default><label>Hedging</label></value>
+            <value><fullName>Capital growth</fullName><default>false</default><label>Capital growth</label></value>
+            <value><fullName>Income</fullName><default>false</default><label>Income</label></value>
+            <value><fullName>Option or leveraged return</fullName><default>false</default><label>Option or leveraged return</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>FinancialAssetsPG__c</fullName>
+    <label>Financial Assets P&amp;G</label>
+    <description>Financial Assets P&amp;G classification. Data definition still under review (undersoker denne) - provisional Text type; confirm final type with the business.</description>
+    <inlineHelpText>Financial Assets P&amp;G value (definition pending confirmation).</inlineHelpText>
+    <type>Text</type>
+    <length>255</length>
+</CustomField>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>ExternalCustodyCost__c</fullName>
+    <label>External Custody Cost</label>
+    <description>External custody cost (depothonorar). Maintained in the Formue IM process.</description>
+    <inlineHelpText>Enter the external custody cost (depothonorar) as a percentage.</inlineHelpText>
+    <type>Percent</type>
+    <precision>8</precision>
+    <scale>4</scale>
+</CustomField>

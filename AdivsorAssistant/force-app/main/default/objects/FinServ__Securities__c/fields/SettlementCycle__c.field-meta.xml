@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SettlementCycle__c</fullName>
+    <label>Settlement Cycle</label>
+    <description>Settlement cycle for the security (e.g. T+2). Free text sourced from Morningstar.</description>
+    <inlineHelpText>Enter the settlement cycle, for example T+2.</inlineHelpText>
+    <type>TextArea</type>
+</CustomField>

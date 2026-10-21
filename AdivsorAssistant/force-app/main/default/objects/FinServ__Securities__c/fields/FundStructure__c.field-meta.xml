@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>FundStructure__c</fullName>
+    <label>Fund Structure</label>
+    <description>Legal fund structure of the security. Sourced from Morningstar.</description>
+    <inlineHelpText>Select the legal structure of the fund.</inlineHelpText>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>AIF</fullName><default>false</default><label>AIF</label></value>
+            <value><fullName>ELTIF</fullName><default>false</default><label>ELTIF</label></value>
+            <value><fullName>UCITS</fullName><default>false</default><label>UCITS</label></value>
+            <value><fullName>ETF</fullName><default>false</default><label>ETF</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

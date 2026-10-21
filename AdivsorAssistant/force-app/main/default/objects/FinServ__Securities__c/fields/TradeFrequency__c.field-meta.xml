@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>TradeFrequency__c</fullName>
+    <label>Trade Frequency</label>
+    <description>How frequently the security can be traded. Maintained in the Formue IM process. Provisional value set - confirm frequencies with the business.</description>
+    <inlineHelpText>Select how often this security can be traded.</inlineHelpText>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>false</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Daily</fullName><default>false</default><label>Daily</label></value>
+            <value><fullName>Weekly</fullName><default>false</default><label>Weekly</label></value>
+            <value><fullName>Monthly</fullName><default>false</default><label>Monthly</label></value>
+            <value><fullName>Quarterly</fullName><default>false</default><label>Quarterly</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

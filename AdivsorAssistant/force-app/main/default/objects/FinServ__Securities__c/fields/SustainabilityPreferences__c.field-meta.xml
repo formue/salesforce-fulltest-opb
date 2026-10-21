@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SustainabilityPreferences__c</fullName>
+    <label>Sustainability Preferences</label>
+    <description>EMT 6 - whether the security meets sustainability preferences. Sourced from Morningstar.</description>
+    <inlineHelpText>Check if this security satisfies sustainability preferences.</inlineHelpText>
+    <type>Checkbox</type>
+    <defaultValue>false</defaultValue>
+</CustomField>
