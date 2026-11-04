@@ -8,6 +8,7 @@ jest.mock(
   () => ({ default: jest.fn() }),
   { virtual: true }
 );
+import generateAMLSection from "@salesforce/apex/AMLPromptOrchestrator.generateAMLSection";
 
 const flush = () => Promise.resolve().then(() => Promise.resolve());
 const q = (el, sel) => el.shadowRoot.querySelector(sel);
@@ -167,6 +168,42 @@ describe("header and toolbar (slice 3b)", () => {
     const el = await mount();
     const settings = q(el, 'lightning-button-icon[title="Model Settings"]');
     expect(settings.alternativeText).toBe("Model Settings");
+  });
+});
+
+describe("in-content actions (slice 3c)", () => {
+  it("resolves data-id when an icon-bearing action is clicked", async () => {
+    // Regression guard. These buttons used to be <button data-id> wrapping a
+    // <lightning-icon>. Clicking the icon retargeted event.target to the icon,
+    // which carries no data-id, so handlers reading event.target.dataset.id
+    // got undefined. As a lightning-button the icon lives in the button's own
+    // shadow root, so event.target is always the element holding data-id.
+    generateAMLSection.mockResolvedValue("result text");
+    const el = await mount({ promptCoreSnapshot: "Prompt_Core" });
+
+    const generate = qa(el, "lightning-button").find(
+      (b) => b.label === "Generate Insight"
+    );
+    expect(generate).not.toBeNull();
+    expect(generate.dataset.id).toBe("core");
+    expect(generate.querySelector("lightning-icon")).toBeNull();
+
+    // executeTabFlow sets the tab out of its idle state synchronously, so
+    // the idle CTA disappearing proves the tab id resolved from data-id.
+    generate.click();
+    await flush();
+    const stillIdle = qa(el, "lightning-button").some(
+      (b) => b.label === "Generate Insight"
+    );
+    expect(stillIdle).toBe(false);
+  });
+
+  it("leaves no raw modern-btn outside the selection overlay", async () => {
+    const el = await mount();
+    const raw = qa(el, "button.modern-btn");
+    raw.forEach((b) => {
+      expect(b.closest(".floating-flag-btn")).not.toBeNull();
+    });
   });
 });
 

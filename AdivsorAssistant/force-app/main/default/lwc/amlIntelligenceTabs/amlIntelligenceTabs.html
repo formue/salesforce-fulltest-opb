@@ -102,18 +102,14 @@
               class="slds-col slds-var-m-right_x-small"
               disabled={isChatLoading}
             ></lightning-input>
-            <button
-              class="modern-btn modern-btn-primary"
-              style="padding: 4px 10px"
-              onclick={handleSendChat}
+            <lightning-button-icon
+              icon-name="utility:send"
+              variant="brand"
+              alternative-text="Send message"
+              title="Send message"
               disabled={isChatLoading}
-            >
-              <lightning-icon
-                icon-name="utility:send"
-                size="xx-small"
-                variant="inverse"
-              ></lightning-icon>
-            </button>
+              onclick={handleSendChat}
+            ></lightning-button-icon>
           </div>
         </div>
       </template>
@@ -141,16 +137,13 @@
               </h3>
             </div>
           </div>
-          <button
-            class="modern-btn modern-btn-text"
-            onclick={togglePinPanel}
+          <lightning-button-icon
+            icon-name="utility:close"
+            variant="bare"
+            alternative-text="Close"
             title="Close"
-          >
-            <lightning-icon
-              icon-name="utility:close"
-              size="small"
-            ></lightning-icon>
-          </button>
+            onclick={togglePinPanel}
+          ></lightning-button-icon>
         </div>
         <div
           class="aml-pin-list"
@@ -1082,13 +1075,11 @@
               >Flagged Items ({flaggedCount})</span
             >
             <template lwc:if={hasFlaggedItems}>
-              <button
-                class="modern-btn modern-btn-text"
+              <lightning-button
+                variant="destructive-text"
+                label="Clear All"
                 onclick={handleClearAllFlags}
-                style="font-size: 0.75rem; color: var(--danger-red)"
-              >
-                Clear All
-              </button>
+              ></lightning-button>
             </template>
           </div>
           <template lwc:if={hasFlaggedItems}>
@@ -1478,19 +1469,13 @@
                       </template>
                     </ul>
                     <div class="slds-var-m-top_small">
-                      <button
-                        class="modern-btn modern-btn-primary"
+                      <lightning-button
+                        variant="brand"
+                        label="Generate Insight"
+                        icon-name="utility:magicwand"
                         data-id={tab.id}
                         onclick={handleRunSingle}
-                      >
-                        <lightning-icon
-                          icon-name="utility:magicwand"
-                          size="x-small"
-                          variant="inverse"
-                          class="slds-var-m-right_x-small"
-                        ></lightning-icon>
-                        Generate Insight
-                      </button>
+                      ></lightning-button>
                     </div>
 
                     <!-- Risk Tab Dependencies -->
@@ -1632,29 +1617,13 @@
                                   </div>
                                 </template>
                                 <!-- Manual Halt Button -->
-                                <button
-                                  class="modern-btn modern-btn-outline"
+                                <lightning-button
+                                  variant="destructive-text"
+                                  label="Stop"
+                                  icon-name="utility:close"
                                   data-id={tab.id}
                                   onclick={handleAbort}
-                                  style="
-                                    padding: 2px 8px;
-                                    font-size: 0.7rem;
-                                    border-color: var(--danger-red);
-                                    color: var(--danger-red);
-                                  "
-                                >
-                                  <lightning-icon
-                                    icon-name="utility:close"
-                                    size="xx-small"
-                                    class="slds-var-m-right_xx-small"
-                                    style="
-                                      --sds-c-icon-color-foreground-default: var(
-                                        --danger-red
-                                      );
-                                    "
-                                  ></lightning-icon>
-                                  Stop
-                                </button>
+                                ></lightning-button>
                               </div>
                             </div>
                             <!-- Internal Simulator Progress Bar -->
@@ -1928,23 +1897,13 @@
                             <div
                               class="slds-var-m-top_small slds-text-align_center"
                             >
-                              <button
-                                class="modern-btn modern-btn-text"
+                              <lightning-button
+                                variant="base"
+                                label="Override AI Score"
+                                icon-name="utility:edit"
                                 data-id={tab.id}
                                 onclick={handleOpenOverrideModal}
-                                style="
-                                  font-size: 0.7rem;
-                                  padding: 4px 8px;
-                                  border: 1px dashed var(--border-color);
-                                "
-                              >
-                                <lightning-icon
-                                  icon-name="utility:edit"
-                                  size="xx-small"
-                                  class="slds-var-m-right_xx-small"
-                                ></lightning-icon>
-                                Override AI Score
-                              </button>
+                              ></lightning-button>
                             </div>
                           </div>
                         </template>
@@ -1963,22 +1922,19 @@
                                 margin-bottom: 12px;
                               "
                             >
-                              <button
-                                class="modern-btn modern-btn-text"
+                              <lightning-button
+                                variant="base"
+                                label="Expand All"
                                 data-id={tab.id}
                                 onclick={handleExpandAllSections}
-                                style="font-size: 0.72rem"
-                              >
-                                Expand All
-                              </button>
-                              <button
-                                class="modern-btn modern-btn-text"
+                              ></lightning-button>
+                              <lightning-button
+                                class="slds-var-m-left_x-small"
+                                variant="base"
+                                label="Collapse All"
                                 data-id={tab.id}
                                 onclick={handleCollapseAllSections}
-                                style="font-size: 0.72rem"
-                              >
-                                Collapse All
-                              </button>
+                              ></lightning-button>
                             </div>
                             <template
                               for:each={tab.parsedSections}
@@ -2160,44 +2116,31 @@
                           <div>
                             <!-- Audit trail toggle, copy, rerun -->
                             <template lwc:if={tab.showProBadge}>
-                              <button
-                                class="modern-btn modern-btn-text slds-var-m-right_small"
+                              <lightning-button
+                                class="slds-var-m-right_small"
+                                variant="base"
+                                label={tab.auditTrailLabel}
+                                icon-name="utility:preview"
                                 data-id={tab.id}
                                 onclick={toggleAuditTrail}
-                              >
-                                <lightning-icon
-                                  icon-name="utility:preview"
-                                  size="x-small"
-                                  class="slds-var-m-right_xx-small"
-                                ></lightning-icon>
-                                {tab.auditTrailLabel}
-                              </button>
+                              ></lightning-button>
                             </template>
-                            <button
-                              class="modern-btn modern-btn-text slds-var-m-right_small"
+                            <lightning-button
+                              class="slds-var-m-right_small"
+                              variant="base"
+                              label="Copy Snippet"
+                              icon-name="utility:copy"
                               data-id={tab.id}
                               onclick={handleCopyToClipboard}
-                            >
-                              <lightning-icon
-                                icon-name="utility:copy"
-                                size="x-small"
-                                class="slds-var-m-right_xx-small"
-                              ></lightning-icon>
-                              Copy Snippet
-                            </button>
-                            <button
-                              class="modern-btn modern-btn-text"
+                            ></lightning-button>
+                            <lightning-button
+                              variant="base"
+                              label="Rerun Insight"
+                              icon-name="utility:refresh"
                               data-id={tab.id}
-                              onclick={handleRunSingle}
                               disabled={tab.isLoading}
-                            >
-                              <lightning-icon
-                                icon-name="utility:refresh"
-                                size="x-small"
-                                class="slds-var-m-right_xx-small"
-                              ></lightning-icon>
-                              Rerun Insight
-                            </button>
+                              onclick={handleRunSingle}
+                            ></lightning-button>
                           </div>
                         </div>
                       </div>
