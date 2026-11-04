@@ -653,6 +653,21 @@ export default class AmlIntelligenceTabs extends LightningElement {
     return this._auditLog.length;
   }
 
+  // Toolbar labels. The counts live in the button label rather than in a
+  // separate pill, so the toolbar can be a plain lightning-button-group --
+  // a badge between the buttons would break the group's joined styling.
+  get pinsLabel() {
+    return this.hasPinnedItems ? `Pins (${this.pinnedCount})` : "Pins";
+  }
+  get flagsLabel() {
+    return this.hasFlaggedItems ? `Flags (${this.flaggedCount})` : "Flags";
+  }
+  get auditLabel() {
+    return this.hasAuditEntries
+      ? `Audit Log (${this.auditCount})`
+      : "Audit Log";
+  }
+
   // Save modal helpers
   get saveModeOptions() {
     return [

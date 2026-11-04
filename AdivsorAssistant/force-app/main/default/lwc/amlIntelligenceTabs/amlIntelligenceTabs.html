@@ -233,204 +233,90 @@
             </div>
           </template>
 
-          <button
-            class="modern-btn modern-btn-secondary slds-var-m-right_xx-small"
-            onclick={handleNewAnalysis}
-            aria-label="New Analysis"
+          <lightning-button
+            class="slds-var-m-right_xx-small"
+            variant="neutral"
+            label="New"
+            icon-name="utility:new"
             title="Clear everything and start fresh"
-          >
-            <lightning-icon
-              icon-name="utility:new"
-              size="x-small"
-              class="slds-var-m-right_xx-small"
-            ></lightning-icon>
-            New
-          </button>
-          <button
-            class="modern-btn modern-btn-primary slds-var-m-right_xx-small"
+            onclick={handleNewAnalysis}
+          ></lightning-button>
+          <lightning-button
+            class="slds-var-m-right_xx-small"
+            variant="brand"
+            label="Run All"
+            icon-name="utility:play"
             onclick={handleRunAll}
-            aria-label="Run All"
-          >
-            <lightning-icon
-              icon-name="utility:play"
-              size="x-small"
-              variant="inverse"
-              class="slds-var-m-right_xx-small"
-            ></lightning-icon>
-            Run All
-          </button>
-          <button
-            class="modern-btn modern-btn-secondary slds-var-m-right_xx-small"
+          ></lightning-button>
+          <lightning-button-icon
+            class="slds-var-m-right_xx-small"
+            icon-name="utility:refresh"
+            variant="border-filled"
+            alternative-text="Refresh All"
+            title="Refresh All"
             onclick={handleRefreshAll}
-            aria-label="Refresh All"
-          >
-            <lightning-icon
-              icon-name="utility:refresh"
-              size="x-small"
-            ></lightning-icon>
-          </button>
-          <button
-            class="modern-btn modern-btn-text"
-            onclick={handleOpenSettings}
+          ></lightning-button-icon>
+          <lightning-button-icon
+            icon-name="utility:setup"
+            variant="bare"
+            alternative-text="Model Settings"
             title="Model Settings"
-          >
-            <lightning-icon
-              icon-name="utility:setup"
-              size="x-small"
-            ></lightning-icon>
-          </button>
+            onclick={handleOpenSettings}
+          ></lightning-button-icon>
         </div>
       </header>
 
       <!-- SECONDARY TOOLBAR -->
       <div class="aml-toolbar">
         <!-- Tools group -->
-        <div class="aml-toolbar-group">
+        <lightning-button-group class="aml-toolbar-group">
           <template lwc:if={flowApiNameChatQA}>
-            <button
-              class="modern-btn modern-btn-outline"
+            <lightning-button
+              label="Chat"
+              icon-name="utility:chat"
               onclick={toggleChat}
-              aria-label="Analysis Chat"
-            >
-              <lightning-icon
-                icon-name="standard:messaging_session"
-                size="xx-small"
-                class="slds-var-m-right_xx-small"
-              ></lightning-icon>
-              Chat
-            </button>
+            ></lightning-button>
           </template>
-          <button
-            class="modern-btn modern-btn-outline"
+          <lightning-button
+            label={pinsLabel}
+            icon-name="utility:bookmark"
             onclick={togglePinPanel}
-            aria-label="Pinned Findings"
-          >
-            <lightning-icon
-              icon-name="utility:bookmark"
-              size="xx-small"
-              class="slds-var-m-right_xx-small"
-            ></lightning-icon>
-            Pins
-            <template lwc:if={hasPinnedItems}>
-              <span
-                style="
-                  background: var(--brand-accent);
-                  color: #fff;
-                  border-radius: 50px;
-                  font-size: 0.6rem;
-                  padding: 1px 6px;
-                  margin-left: 4px;
-                  font-weight: 700;
-                "
-                >{pinnedCount}</span
-              >
-            </template>
-          </button>
-          <button
-            class="modern-btn modern-btn-outline"
+          ></lightning-button>
+          <lightning-button
+            label={flagsLabel}
+            icon-name="utility:priority"
             onclick={toggleFlagPanel}
-            aria-label="Flagged Items"
-          >
-            <lightning-icon
-              icon-name="utility:priority"
-              size="xx-small"
-              class="slds-var-m-right_xx-small"
-            ></lightning-icon>
-            Flags
-            <template lwc:if={hasFlaggedItems}>
-              <span
-                style="
-                  background: var(--danger-red);
-                  color: #fff;
-                  border-radius: 50px;
-                  font-size: 0.6rem;
-                  padding: 1px 6px;
-                  margin-left: 4px;
-                  font-weight: 700;
-                "
-                >{flaggedCount}</span
-              >
-            </template>
-          </button>
-          <button
-            class="modern-btn modern-btn-outline"
+          ></lightning-button>
+          <lightning-button
+            label={auditLabel}
+            icon-name="utility:date_time"
             onclick={toggleAuditPanel}
-            aria-label="Session Audit Log"
-          >
-            <lightning-icon
-              icon-name="utility:date_time"
-              size="xx-small"
-              class="slds-var-m-right_xx-small"
-            ></lightning-icon>
-            Audit Log
-            <template lwc:if={hasAuditEntries}>
-              <span
-                style="
-                  background: var(--bg-subtle);
-                  color: var(--text-muted);
-                  border-radius: 50px;
-                  font-size: 0.6rem;
-                  padding: 1px 6px;
-                  margin-left: 4px;
-                  font-weight: 700;
-                "
-                >{auditCount}</span
-              >
-            </template>
-          </button>
-        </div>
+          ></lightning-button>
+        </lightning-button-group>
 
         <div class="aml-toolbar-divider"></div>
 
         <!-- Actions group (visible when analysis complete) -->
         <template lwc:if={allSectionsAnalyzed}>
-          <div class="aml-toolbar-group">
-            <button
-              class="modern-btn modern-btn-outline fade-in"
+          <lightning-button-group class="aml-toolbar-group fade-in">
+            <lightning-button
+              label="Draft Case"
+              icon-name="utility:case"
               onclick={handleOpenCaseModal}
-              aria-label="Draft Case"
-            >
-              <lightning-icon
-                icon-name="standard:case"
-                size="xx-small"
-                class="slds-var-m-right_xx-small"
-              ></lightning-icon>
-              Draft Case
-            </button>
-            <button
-              class="modern-btn modern-btn-outline fade-in"
+            ></lightning-button>
+            <lightning-button
+              label="Save"
+              icon-name="utility:save"
               onclick={handleOpenSaveModal}
-              aria-label="Save Data"
-              style="
-                border-color: var(--success-green);
-                color: var(--success-green);
-              "
-            >
-              <lightning-icon
-                icon-name="utility:save"
-                size="xx-small"
-                class="slds-var-m-right_xx-small"
-                style="
-                  --sds-c-icon-color-foreground-default: var(--success-green);
-                "
-              ></lightning-icon>
-              Save
-            </button>
+            ></lightning-button>
             <template lwc:if={canSplitView}>
-              <button
-                class="modern-btn modern-btn-outline fade-in"
+              <lightning-button
+                label="Split View"
+                icon-name="utility:layout"
                 onclick={toggleSplitView}
-                aria-label="Split View"
-              >
-                <lightning-icon
-                  icon-name="utility:layout"
-                  size="xx-small"
-                  class="slds-var-m-right_xx-small"
-                ></lightning-icon>
-                Split View
-              </button>
+              ></lightning-button>
             </template>
-          </div>
+          </lightning-button-group>
         </template>
 
         <!-- Review progress + Sound toggle (right side) -->
@@ -462,17 +348,13 @@
               </template>
             </span>
           </template>
-          <button
-            class="modern-btn modern-btn-text"
-            onclick={toggleSound}
-            aria-label="Toggle sound notification"
+          <lightning-button-icon
+            icon-name={soundToggleIcon}
+            variant="bare"
+            alternative-text={soundToggleLabel}
             title={soundToggleLabel}
-          >
-            <lightning-icon
-              icon-name={soundToggleIcon}
-              size="xx-small"
-            ></lightning-icon>
-          </button>
+            onclick={toggleSound}
+          ></lightning-button-icon>
         </div>
       </div>
 

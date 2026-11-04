@@ -119,7 +119,7 @@ describe("modals", () => {
 
   it("renders exactly one modal when settings is opened", async () => {
     const el = await mount();
-    q(el, 'button[title="Model Settings"]').click();
+    q(el, 'lightning-button-icon[title="Model Settings"]').click();
     await flush();
     expect(qa(el, ".slds-modal")).toHaveLength(1);
   });
@@ -128,7 +128,7 @@ describe("modals", () => {
   // <button class="modern-btn">.
   it("uses base components for the settings modal footer and close button", async () => {
     const el = await mount();
-    q(el, 'button[title="Model Settings"]').click();
+    q(el, 'lightning-button-icon[title="Model Settings"]').click();
     await flush();
 
     const modal = q(el, ".slds-modal");
@@ -140,6 +140,33 @@ describe("modals", () => {
     );
     expect(close).not.toBeNull();
     expect(close.alternativeText).toBe("Close");
+  });
+});
+
+describe("header and toolbar (slice 3b)", () => {
+  it("uses base components for every header and toolbar action", async () => {
+    const el = await mount();
+    const toolbar = q(el, ".aml-toolbar");
+    const header = q(el, ".wph-header");
+
+    expect(header.querySelectorAll(".modern-btn")).toHaveLength(0);
+    expect(toolbar.querySelectorAll(".modern-btn")).toHaveLength(0);
+    expect(q(el, "lightning-button-group")).not.toBeNull();
+  });
+
+  it("folds the pinned/flagged counts into the button labels", async () => {
+    const el = await mount();
+    const labels = qa(el, "lightning-button").map((b) => b.label);
+    // No items pinned or flagged on a fresh mount, so no count suffix.
+    expect(labels).toContain("Pins");
+    expect(labels).toContain("Flags");
+    expect(labels).toContain("Audit Log");
+  });
+
+  it("gives the icon-only header actions an accessible name", async () => {
+    const el = await mount();
+    const settings = q(el, 'lightning-button-icon[title="Model Settings"]');
+    expect(settings.alternativeText).toBe("Model Settings");
   });
 });
 
