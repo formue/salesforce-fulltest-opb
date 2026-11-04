@@ -184,9 +184,11 @@ describe("in-content actions (slice 3c)", () => {
     const generate = qa(el, "lightning-button").find(
       (b) => b.label === "Generate Insight"
     );
-    expect(generate).not.toBeNull();
+    expect(generate).toBeDefined();
     expect(generate.dataset.id).toBe("core");
-    expect(generate.querySelector("lightning-icon")).toBeNull();
+    // The icon is now an attribute of the button, not a child element that
+    // could steal event.target.
+    expect(generate.iconName).toBe("utility:magicwand");
 
     // executeTabFlow sets the tab out of its idle state synchronously, so
     // the idle CTA disappearing proves the tab id resolved from data-id.
@@ -198,12 +200,43 @@ describe("in-content actions (slice 3c)", () => {
     expect(stillIdle).toBe(false);
   });
 
-  it("leaves no raw modern-btn outside the selection overlay", async () => {
+  it("leaves no raw modern-btn in the rendered markup", async () => {
     const el = await mount();
-    const raw = qa(el, "button.modern-btn");
-    raw.forEach((b) => {
-      expect(b.closest(".floating-flag-btn")).not.toBeNull();
+    // The only two raw modern-btn buttons left in the template live in the
+    // selection overlay, which is not rendered until text is selected.
+    expect(qa(el, "button.modern-btn")).toHaveLength(0);
+  });
+
+  // handleAbort and toggleAuditTrail also read event.target.dataset.id, and
+  // their buttons only render in transient states. Guard that both carry a
+  // data-id on the element the click actually targets.
+  it("puts data-id on the Stop button that handleAbort reads", async () => {
+    generateAMLSection.mockReturnValue(new Promise(() => {}));
+    const el = await mount({ promptCoreSnapshot: "Prompt_Core" });
+    qa(el, "lightning-button")
+      .find((b) => b.label === "Generate Insight")
+      .click();
+    await flush();
+
+    const stop = qa(el, "lightning-button").find((b) => b.label === "Stop");
+    expect(stop).toBeDefined();
+    expect(stop.dataset.id).toBe("core");
+  });
+
+  it("puts data-id on the audit-trail toggle that toggleAuditTrail reads", async () => {
+    const el = await mount({
+      ...ALL_PROMPTS,
+      analyzerRecord: {
+        Id: "a0X000000000001AAA",
+        Core_Snapshot__c: "**Identity Check**\nVerified."
+      }
     });
+    // Saved records render the content footer row.
+    const footer = qa(el, "lightning-button").filter((b) =>
+      ["Copy Snippet", "Rerun Insight"].includes(b.label)
+    );
+    expect(footer.length).toBeGreaterThan(0);
+    footer.forEach((b) => expect(b.dataset.id).toBe("core"));
   });
 });
 

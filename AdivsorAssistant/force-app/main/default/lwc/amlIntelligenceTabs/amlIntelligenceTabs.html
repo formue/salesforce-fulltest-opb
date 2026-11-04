@@ -262,7 +262,7 @@
       <!-- SECONDARY TOOLBAR -->
       <div class="aml-toolbar">
         <!-- Tools group -->
-        <lightning-button-group class="aml-toolbar-group">
+        <lightning-button-group class="aml-toolbar-btn-group">
           <template lwc:if={flowApiNameChatQA}>
             <lightning-button
               label="Chat"
@@ -291,7 +291,7 @@
 
         <!-- Actions group (visible when analysis complete) -->
         <template lwc:if={allSectionsAnalyzed}>
-          <lightning-button-group class="aml-toolbar-group fade-in">
+          <lightning-button-group class="aml-toolbar-btn-group fade-in">
             <lightning-button
               label="Draft Case"
               icon-name="utility:case"

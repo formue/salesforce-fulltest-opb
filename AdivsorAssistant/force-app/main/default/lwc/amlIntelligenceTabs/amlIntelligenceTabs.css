@@ -1392,3 +1392,10 @@ button.aml-gauge-button {
   background: var(--bg-subtle);
   border-style: dashed;
 }
+
+/* lightning-button-group sets its own :host display and joins its children,
+   so it must NOT get .aml-toolbar-group's flex/gap - that collides with the
+   base component's own :host rule at equal specificity. */
+.aml-toolbar-btn-group {
+  margin-right: 0.25rem;
+}

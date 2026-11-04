@@ -436,8 +436,6 @@ export default class AmlIntelligenceTabs extends LightningElement {
         tabClass,
         iconClass,
         tabIndexAttr: isActive ? 0 : -1,
-        progressStyle: `width: ${tab.progress}%`,
-        displayProgress: Number(tab.progress).toFixed(1),
         isActivityTab: tab.id === "activity",
         contentClass: `modern-content-box slds-var-p-around_large ai-content-container tab-content-${tab.id}`,
         showProBadge: tab.executedMode === "PRO",
