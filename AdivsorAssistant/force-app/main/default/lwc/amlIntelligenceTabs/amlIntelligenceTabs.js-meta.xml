@@ -4,9 +4,10 @@
     <isExposed>true</isExposed>
     <masterLabel>Agentforce AML Intelligence Tabs</masterLabel>
     <description>Enterprise AML execution engine with Pro Mode consensus and multi-module tabs.</description>
+    <!-- Only FlowScreen is supported: the component requires Flow API names + an Account
+         record variable passed in, which record/app pages cannot supply (every tab would
+         filter out and the component would render empty). -->
     <targets>
-        <target>lightning__RecordPage</target>
-        <target>lightning__AppPage</target>
         <target>lightning__FlowScreen</target>
     </targets>
     <targetConfigs>

@@ -7,18 +7,21 @@
    0. DESIGN TOKENS (wealthPlan)
    ========================================== */
 :host {
-    --brand-dark: #0f172a;
-    --brand-accent: #0ea5e9;
-    --brand-purple: #7c3aed;
-    --brand-teal: #2dd4bf;
-    --success-green: #10b981;
-    --danger-red: #ef4444;
-    --warning-amber: #f59e0b;
-    --text-main: #0f172a;
-    --text-muted: #64748b;
-    --border-color: #e2e8f0;
+    /* Palette aligned with the sibling components (advisorWealthPlan / advisorMeetingSummary) */
+    --brand-dark: #0a1628;
+    --brand-accent: #2563eb;        /* financial blue — primary interactive colour */
+    --brand-accent-dark: #1d4ed8;   /* darker blue for hover */
+    --brand-purple: #1e3a5f;
+    --brand-teal: #0369a1;
+    --success-green: #4a7c59;
+    --danger-red: #c0392b;
+    --warning-amber: #d97706;
+    --text-main: #0f1c2d;
+    --text-secondary: #2d4461;
+    --text-muted: #5a6a7e;
+    --border-color: #dde4ed;
     --bg-surface: #ffffff;
-    --bg-subtle: #f8fafc;
+    --bg-subtle: #f6f8fa;
     --shadow-card: 0 4px 24px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
     --shadow-hover: 0 8px 32px rgba(0,0,0,0.1), 0 2px 4px rgba(0,0,0,0.04);
     --radius-xl: 20px;
@@ -50,8 +53,8 @@
     background: #eff6ff;
     padding: 12px;
     border-radius: var(--radius-md);
-    border: 1px solid rgba(14,165,233,0.2);
-    box-shadow: 0 0 15px rgba(14,165,233,0.15);
+    border: 1px solid rgba(37,99,235,0.2);
+    box-shadow: 0 0 15px rgba(37,99,235,0.15);
 }
 
 .gradient-text {
@@ -62,6 +65,96 @@
 
 .modern-header h1 {
     font-size: 1.15rem !important;
+}
+
+/* ==========================================
+   1b. WPH CHROME — sibling design-system shell
+   (dot-pattern container + sticky gradient header)
+   ========================================== */
+.wph-container {
+    background: linear-gradient(165deg, #f3f6fb 0%, #e6ecf7 100%);
+    border-radius: var(--radius-xl);
+    padding: 0 28px 28px;
+    position: relative;
+    overflow: hidden;
+}
+.wph-bg-pattern {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(circle, rgba(30,58,95,0.10) 1px, transparent 1px);
+    background-size: 28px 28px;
+    pointer-events: none;
+    z-index: 0;
+}
+.wph-container > *:not(.wph-bg-pattern) { position: relative; z-index: 1; }
+
+.wph-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: #edf2f9;
+    padding: 20px 0;
+    margin-bottom: 20px;
+}
+.wph-header-left { display: flex; align-items: center; gap: 16px; }
+.wph-header-icon {
+    background: linear-gradient(135deg, #0f2044 0%, #1e4080 100%);
+    color: #fff;
+    padding: 10px;
+    border-radius: var(--radius-md);
+    box-shadow: 0 6px 16px rgba(15,32,68,0.25);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    animation: wphIconPulse 3s ease-in-out infinite;
+}
+@keyframes wphIconPulse {
+    0%, 100% { box-shadow: 0 6px 16px rgba(15,32,68,0.25); }
+    50% { box-shadow: 0 6px 22px rgba(37,99,235,0.45); }
+}
+.wph-title-row { display: flex; align-items: center; gap: 10px; }
+.wph-title {
+    font-size: 1.4rem;
+    line-height: 1.2;
+    letter-spacing: -0.3px;
+    margin: 0;
+    background: linear-gradient(135deg, var(--brand-purple), var(--brand-accent));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+.wph-subtitle {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin-top: 4px;
+    line-height: 1.4;
+}
+.wph-beta-badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: #92400e;
+    background: #fef3c7;
+    border: 1.5px solid #fcd34d;
+    padding: 3px 9px;
+    border-radius: 6px;
+    text-transform: uppercase;
+    box-shadow: 0 2px 8px rgba(251,191,36,0.35);
+    white-space: nowrap;
+}
+.wph-header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
 }
 
 /* ==========================================
@@ -118,7 +211,7 @@
 }
 .modern-btn-text:hover {
     color: var(--brand-accent);
-    background: rgba(14,165,233,0.05);
+    background: rgba(37,99,235,0.05);
     transform: translateY(-1px);
 }
 
@@ -143,7 +236,7 @@
 }
 
 .inactive-tab:hover {
-    background: rgba(14,165,233,0.05);
+    background: rgba(37,99,235,0.05);
     color: var(--brand-accent);
 }
 
@@ -248,7 +341,7 @@
 
 .ai-processing-container {
     background: linear-gradient(180deg, var(--bg-subtle) 0%, var(--bg-surface) 100%);
-    border: 1px solid rgba(14,165,233,0.2);
+    border: 1px solid rgba(37,99,235,0.2);
     border-radius: var(--radius-md);
     padding: 24px;
 }
@@ -258,13 +351,13 @@
     background: var(--bg-surface);
     border-radius: 50%;
     padding: 10px;
-    border: 1px solid rgba(14,165,233,0.2);
+    border: 1px solid rgba(37,99,235,0.2);
 }
 
 @keyframes pulse-glow {
-    0% { box-shadow: 0 0 0 0 rgba(14,165,233,0.4); }
-    70% { box-shadow: 0 0 0 15px rgba(14,165,233,0); }
-    100% { box-shadow: 0 0 0 0 rgba(14,165,233,0); }
+    0% { box-shadow: 0 0 0 0 rgba(37,99,235,0.4); }
+    70% { box-shadow: 0 0 0 15px rgba(37,99,235,0); }
+    100% { box-shadow: 0 0 0 0 rgba(37,99,235,0); }
 }
 
 .ai-determinate-progress {
@@ -310,7 +403,7 @@
 .skeleton-title {
     height: 18px;
     margin-bottom: 16px;
-    background: rgba(14,165,233,0.15);
+    background: rgba(37,99,235,0.15);
 }
 .w-100 { width: 100%; }
 .w-90 { width: 90%; }
@@ -337,7 +430,7 @@
    ========================================== */
 .overall-progress-container {
     background: var(--bg-surface);
-    border: 1px solid rgba(14,165,233,0.2);
+    border: 1px solid rgba(37,99,235,0.2);
     border-radius: var(--radius-md);
     padding: 16px;
     box-shadow: var(--shadow-card);
@@ -394,8 +487,8 @@
 
 .execution-btn.active {
     border-color: var(--brand-accent);
-    background: rgba(14,165,233,0.04);
-    box-shadow: 0 4px 12px rgba(14,165,233,0.1);
+    background: rgba(37,99,235,0.04);
+    box-shadow: 0 4px 12px rgba(37,99,235,0.1);
 }
 
 /* ==========================================
@@ -413,7 +506,7 @@
 }
 
 ::selection {
-    background: rgba(14,165,233,0.2);
+    background: rgba(37,99,235,0.2);
     color: var(--brand-dark);
 }
 
@@ -540,7 +633,7 @@
     background: var(--bg-surface);
     border: 2px solid var(--brand-accent);
     border-radius: 50%;
-    box-shadow: 0 0 8px rgba(14,165,233,0.4);
+    box-shadow: 0 0 8px rgba(37,99,235,0.4);
 }
 
 /* ==========================================
@@ -571,7 +664,7 @@
 }
 .aml-notes-toggle:hover {
     color: var(--brand-accent);
-    background: rgba(14,165,233,0.05);
+    background: rgba(37,99,235,0.05);
 }
 
 .aml-notes-textarea {
@@ -590,7 +683,7 @@
 }
 .aml-notes-textarea:focus {
     border-color: var(--brand-accent);
-    box-shadow: 0 0 0 3px rgba(14,165,233,0.1);
+    box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
 }
 
 /* ==========================================
@@ -799,7 +892,7 @@
 }
 .aml-analyzer-select:focus {
     border-color: var(--brand-accent);
-    box-shadow: 0 0 0 3px rgba(14,165,233,0.1);
+    box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
 }
 
 /* ==========================================
@@ -952,7 +1045,7 @@
     background: var(--brand-accent);
     color: #fff;
     border-color: var(--brand-accent);
-    box-shadow: 0 2px 8px rgba(14, 165, 233, 0.2);
+    box-shadow: 0 2px 8px rgba(37,99,235,0.2);
 }
 .aml-guide-grid {
     display: grid;
@@ -1063,4 +1156,40 @@
     .aml-guide-grid { grid-template-columns: 1fr; }
     .aml-guide-features { grid-template-columns: 1fr; }
     .aml-toolbar { gap: 4px; }
+}
+
+/* ==========================================
+   25. BUTTON RESETS for div→button a11y conversions
+   (section accordion header, execution-mode cards, risk gauge)
+   ========================================== */
+button.aml-section-header {
+    width: 100%;
+    border-left: none;
+    border-right: none;
+    border-top: none;
+    text-align: left;
+    font: inherit;
+    color: var(--text-main);
+}
+button.execution-btn {
+    width: 100%;
+    text-align: left;
+    font: inherit;
+    color: inherit;
+}
+button.aml-gauge-button {
+    font: inherit;
+    color: inherit;
+}
+
+/* ==========================================
+   26. REDUCED MOTION — honour user OS preference
+   ========================================== */
+@media (prefers-reduced-motion: reduce) {
+    :host *, :host *::before, :host *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
+    }
 }

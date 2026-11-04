@@ -11,6 +11,19 @@ import SUBJECT_FIELD from '@salesforce/schema/Case.Subject';
 import DESCRIPTION_FIELD from '@salesforce/schema/Case.Description';
 import ACCOUNT_ID_FIELD from '@salesforce/schema/Case.AccountId';
 
+// Mirrors the CSS design tokens in amlIntelligenceTabs.css :host. Needed because
+// strings injected into lightning-formatted-rich-text are sanitised and cannot
+// resolve var(--token) references — keep these in sync with the stylesheet.
+const PALETTE = {
+    brandDark: '#0a1628',
+    brandAccent: '#2563eb',
+    bgSubtle: '#f6f8fa',
+    dangerRed: '#c0392b',
+    dangerTint: '#fdf0ee',
+    warningAmber: '#d97706',
+    successGreen: '#4a7c59'
+};
+
 export default class AmlIntelligenceTabs extends LightningElement {
     // ==========================================
     // PUBLIC API PROPERTIES (From Flow Builder)
@@ -71,6 +84,7 @@ export default class AmlIntelligenceTabs extends LightningElement {
 
     @track isSaveModalOpen = false;
     @track isSaving = false;
+    @track _ackUnreviewed = false; // explicit acknowledgement when saving with unreviewed tabs
 
     @track isSettingsModalOpen = false;
     @track isRiskModalOpen = false;
@@ -135,8 +149,8 @@ export default class AmlIntelligenceTabs extends LightningElement {
     @track _reviewedTabs = {};          // { tabId: true } — set when analyst views tab for 3+ seconds
     _reviewTimers = {};                 // { tabId: timeoutId } — pending review timers
 
-    // Feature: Sound notification on completion
-    @track _soundEnabled = true;
+    // Feature: Sound notification on completion (off by default for a compliance context)
+    @track _soundEnabled = false;
 
     // ==========================================
     // LIFECYCLE HOOKS
@@ -226,9 +240,14 @@ export default class AmlIntelligenceTabs extends LightningElement {
             // Amber dot on unreviewed tabs with content
             if (tab.hasContent && !this._reviewedTabs[tab.id]) { tabClass += ' aml-tab-unreviewed'; }
 
-            const parsedSecs = this._parseIntoSections(tab.rawResult, tab.id);
+            // Collapse state is cheap to apply per render; the expensive parse is memoized on tab.sections
+            const parsedSecs = (tab.sections || []).map(s => {
+                const isCollapsed = !!this._collapsedSections[s.id];
+                return { ...s, isCollapsed, isExpanded: !isCollapsed, chevronClass: isCollapsed ? 'aml-chevron-icon collapsed' : 'aml-chevron-icon' };
+            });
             return {
                 ...tab, isActive, tabClass, iconClass,
+                tabIndexAttr: isActive ? 0 : -1,
                 progressStyle: `width: ${tab.progress}%`,
                 displayProgress: Number(tab.progress).toFixed(1),
                 isActivityTab: tab.id === 'activity',
@@ -237,6 +256,7 @@ export default class AmlIntelligenceTabs extends LightningElement {
                 showStandardBadge: tab.executedMode === 'STANDARD',
                 showSavedBadge: tab.executedMode === 'SAVED',
                 isRiskTab: tab.id === 'risk',
+                hasRiskScore: tab.riskScore != null,
                 noteText: this._analystNotes[tab.id] || '',
                 isNoteExpanded: !!this._notesExpanded[tab.id],
                 noteToggleLabel: this._notesExpanded[tab.id] ? 'Hide Notes' : 'Analyst Notes',
@@ -261,6 +281,10 @@ export default class AmlIntelligenceTabs extends LightningElement {
     get serialModeClass() { return this.proSettings.executionMode === 'serial' ? 'execution-btn active' : 'execution-btn'; }
     get batchParallelModeClass() { return this.batchExecutionMode === 'parallel' ? 'execution-btn active' : 'execution-btn'; }
     get batchSerialModeClass() { return this.batchExecutionMode === 'serial' ? 'execution-btn active' : 'execution-btn'; }
+    get isProParallel() { return this.proSettings.executionMode === 'parallel'; }
+    get isProSerial() { return this.proSettings.executionMode === 'serial'; }
+    get isBatchParallel() { return this.batchExecutionMode === 'parallel'; }
+    get isBatchSerial() { return this.batchExecutionMode === 'serial'; }
     get hasFlaggedItems() { return this.flaggedItems.length > 0; }
     get flaggedCount() { return this.flaggedItems.length; }
     get floatingStyle() { return `top: ${this.floatingAction.top}px; left: ${this.floatingAction.left}px;`; }
@@ -297,6 +321,14 @@ export default class AmlIntelligenceTabs extends LightningElement {
     // Split view
     get splitTabOptions() {
         return this.tabs.filter(t => t.hasContent).map(t => ({ label: t.label, value: t.id }));
+    }
+    // Per-side options that disable the tab already chosen on the other side, so the
+    // two panels can never show the same tab.
+    get splitLeftOptions() {
+        return this.tabs.filter(t => t.hasContent).map(t => ({ label: t.label, value: t.id, disabled: t.id === this._splitRightTabId }));
+    }
+    get splitRightOptions() {
+        return this.tabs.filter(t => t.hasContent).map(t => ({ label: t.label, value: t.id, disabled: t.id === this._splitLeftTabId }));
     }
     get splitLeftTab() { return this.processedTabs.find(t => t.id === this._splitLeftTabId); }
     get splitRightTab() { return this.processedTabs.find(t => t.id === this._splitRightTabId); }
@@ -415,6 +447,17 @@ export default class AmlIntelligenceTabs extends LightningElement {
         try { return JSON.parse(input); } catch (e) { return null; }
     }
 
+    /** Escapes HTML special characters so user-entered text can't break injected markup. */
+    _escapeHtml(str) {
+        if (str == null) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
     // ==========================================
     // FEATURE: ANALYSIS CHAT (QA Assistant)
     // ==========================================
@@ -502,17 +545,18 @@ export default class AmlIntelligenceTabs extends LightningElement {
 
             // Calculate SVG Stroke mapping (0 to 251 pixels of dash array)
             const dashArrayVal = (score / 100) * 251;
-            let riskColor = score < 40 ? '#c23934' : score < 70 ? '#eab308' : '#2e844a';
+            let riskColor = score < 40 ? PALETTE.dangerRed : score < 70 ? PALETTE.warningAmber : PALETTE.successGreen;
             this.tabs[tabIndex].riskLabel = score < 40 ? 'CRITICAL RISK (OVERRIDDEN)' : score < 70 ? 'MODERATE RISK (OVERRIDDEN)' : 'STANDARD VALIDATION (OVERRIDDEN)';
             this.tabs[tabIndex].riskColorStyle = `color: ${riskColor};`;
             this.tabs[tabIndex].gaugeStyle = `stroke: ${riskColor}; stroke-dasharray: ${dashArrayVal}, 251; transition: stroke-dasharray 1.5s cubic-bezier(0.25, 0.8, 0.25, 1);`;
 
-            // Prepend the justification block to the result HTML
+            // Prepend the justification block to the result HTML (user text escaped)
+            const safeJustification = this._escapeHtml(this.overrideJustification);
             const overrideHtml = `
-            <div style="background:#fff5f5; border:1px solid #c23934; padding:16px; border-radius:8px; margin-bottom:20px;">
-                <h3 style="color:#c23934; margin-bottom:8px; font-weight:bold; font-size:1.05rem;"><span style="margin-right:8px;">⚖️</span> HUMAN COMPLIANCE OVERRIDE APPLIED</h3>
+            <div style="background:${PALETTE.dangerTint}; border:1px solid ${PALETTE.dangerRed}; padding:16px; border-radius:8px; margin-bottom:20px;">
+                <h3 style="color:${PALETTE.dangerRed}; margin-bottom:8px; font-weight:bold; font-size:1.05rem;"><span style="margin-right:8px;">⚖️</span> HUMAN COMPLIANCE OVERRIDE APPLIED</h3>
                 <p style="margin-bottom:4px; font-size:0.95rem;"><strong>Adjusted Score:</strong> ${score}</p>
-                <p style="font-size:0.95rem;"><strong>Auditor Justification:</strong> <em>"${this.overrideJustification}"</em></p>
+                <p style="font-size:0.95rem;"><strong>Auditor Justification:</strong> <em>"${safeJustification}"</em></p>
             </div>`;
 
             this.tabs[tabIndex].result = overrideHtml + this.tabs[tabIndex].result;
@@ -532,8 +576,10 @@ export default class AmlIntelligenceTabs extends LightningElement {
     handleRunCountChange(event) {
         const section = event.target.dataset.section;
         let val = parseInt(event.target.value, 10);
-        if (val < 1) val = 1; if (val > 4) val = 4;
-        this.proSettings[section] = val;
+        if (isNaN(val) || val < 1) { val = 1; }
+        if (val > 4) { val = 4; }
+        // Reassign so @track picks up the change and derived bindings re-render
+        this.proSettings = { ...this.proSettings, [section]: val };
     }
     handleBatchExecutionModeChange(event) { this.batchExecutionMode = event.currentTarget.dataset.mode; }
     handleExecutionModeChange(event) {
@@ -543,6 +589,35 @@ export default class AmlIntelligenceTabs extends LightningElement {
     handleTabClick(event) {
         this.activeTabValue = event.currentTarget.dataset.id;
         this._startReviewTimer(this.activeTabValue);
+    }
+
+    /**
+     * @description WAI-ARIA tab-pattern keyboard navigation (roving tabindex).
+     * Arrow keys move+activate across the tab bar; Home/End jump to the ends.
+     */
+    handleTabKeydown(event) {
+        const keys = ['ArrowRight', 'ArrowLeft', 'Home', 'End'];
+        if (!keys.includes(event.key)) return;
+        event.preventDefault();
+
+        const ids = this.tabs.map(t => t.id);
+        if (ids.length === 0) return;
+        const current = ids.indexOf(this.activeTabValue);
+        let next = current;
+        if (event.key === 'ArrowRight') next = (current + 1) % ids.length;
+        else if (event.key === 'ArrowLeft') next = (current - 1 + ids.length) % ids.length;
+        else if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = ids.length - 1;
+
+        const nextId = ids[next];
+        if (nextId === this.activeTabValue) return;
+        this.activeTabValue = nextId;
+        this._startReviewTimer(nextId);
+        // Move DOM focus to the newly selected tab once the roving tabindex updates
+        Promise.resolve().then(() => {
+            const btn = this.template.querySelector(`.modern-tab-bar [data-id="${nextId}"]`);
+            if (btn) btn.focus();
+        });
     }
     handleActivityYearsChange(event) { this.activityYears = parseInt(event.target.value, 10) || 3; }
     handleActivityCountChange(event) { this.activityCount = parseInt(event.target.value, 10) || 10; }
@@ -622,6 +697,7 @@ export default class AmlIntelligenceTabs extends LightningElement {
         this.tabs.forEach((_, idx) => {
             this.tabs[idx].rawResult = '';
             this.tabs[idx].result = '';
+            this.tabs[idx].sections = [];
             this.tabs[idx].hasContent = false;
             this.tabs[idx].isIdle = true;
             this.tabs[idx].isLoading = false;
@@ -741,7 +817,7 @@ export default class AmlIntelligenceTabs extends LightningElement {
     _applyRiskGaugeStyles(tabIndex, score) {
         this.tabs[tabIndex].riskScore = score;
         const dashArrayVal = (score / 100) * 251;
-        let riskColor = score < 40 ? '#c23934' : score < 70 ? '#eab308' : '#2e844a';
+        let riskColor = score < 40 ? PALETTE.dangerRed : score < 70 ? PALETTE.warningAmber : PALETTE.successGreen;
         this.tabs[tabIndex].riskLabel = score < 40 ? 'CRITICAL RISK: MANUAL CHECK MANDATORY' : score < 70 ? 'MODERATE RISK: ENHANCED DILIGENCE REQUIRED' : 'STANDARD VALIDATION';
         this.tabs[tabIndex].riskColorStyle = `color: ${riskColor};`;
         this.tabs[tabIndex].gaugeStyle = `stroke: ${riskColor}; stroke-dasharray: ${dashArrayVal}, 251; transition: stroke-dasharray 1.5s cubic-bezier(0.25, 0.8, 0.25, 1);`;
@@ -874,6 +950,7 @@ export default class AmlIntelligenceTabs extends LightningElement {
 
             this.tabs[tabIndex].rawResult = processedResponse;
             this.tabs[tabIndex].result = this.formatResponse(processedResponse);
+            this.tabs[tabIndex].sections = this._parseIntoSections(processedResponse, tabId);
             this.tabs[tabIndex].hasContent = true;
             this.tabs[tabIndex].completedAt = new Date().toLocaleString();
 
@@ -933,7 +1010,6 @@ export default class AmlIntelligenceTabs extends LightningElement {
             context.inputRiskSummary = (tabMap.risk && tabMap.risk.rawResult) || 'No data generated.';
         }
 
-        console.log('[AML] Context payload:', Object.entries(context).map(([k, v]) => `${k}: ${v ? v.substring(0, 50) + '...' : 'EMPTY'}`).join(' | '));
         return context;
     }
 
@@ -944,7 +1020,7 @@ export default class AmlIntelligenceTabs extends LightningElement {
     formatResponse(text) {
         if (!text) return 'No intelligence gathered.';
         let formatted = text.replace(/\n{3,}/g, '\n\n');
-        const headerStyle = 'display:block; color:#014486; background-color:#f8fbfe; padding:8px 12px; border-left:4px solid #0176d3; border-radius:0 6px 6px 0; margin-top:1.5rem; margin-bottom:0.5rem;';
+        const headerStyle = `display:block; color:${PALETTE.brandDark}; background-color:${PALETTE.bgSubtle}; padding:8px 12px; border-left:4px solid ${PALETTE.brandAccent}; border-radius:0 6px 6px 0; margin-top:1.5rem; margin-bottom:0.5rem;`;
         formatted = formatted.replace(/\*\*(.*?)\*\*/g, `<strong style="${headerStyle}"><span style="margin-right:8px; font-size:1.1rem;">✨</span> $1</strong>`);
         formatted = formatted.replace(/\n/g, '<br/>');
         formatted = formatted.replace(/(<\/?(?:table|thead|tbody|tr|th|td)[^>]*>)\s*(?:<br\/>)+/gi, '$1');
@@ -995,6 +1071,7 @@ export default class AmlIntelligenceTabs extends LightningElement {
             this.tabs.forEach((_, idx) => {
                 this.tabs[idx].rawResult = '';
                 this.tabs[idx].result = '';
+                this.tabs[idx].sections = [];
                 this.tabs[idx].hasContent = false;
                 this.tabs[idx].isIdle = true;
                 this.tabs[idx].riskScore = null;
@@ -1011,25 +1088,23 @@ export default class AmlIntelligenceTabs extends LightningElement {
     }
 
     _hydrateFromRecord(record) {
-        console.log('[AML Hydrate] Record fields available:', Object.keys(record).join(', '));
-
         // Map tab IDs to record field API names
         // Uses the @api field mapping properties if set, otherwise falls back to defaults
         const fieldMap = {
             core: this.fieldCoreSnapshot || 'Core_Snapshot__c',
-            activity: this.fieldRecentActivity || 'Recent_Activity__c',
+            activity: this.fieldRecentActivity || 'Recent_Activities__c',
             financials: this.fieldFinancialProfile || 'Financial_Profile__c',
             transactions: this.fieldTransactions || 'Transactions__c',
-            risk: this.fieldRiskSummary || 'Risk_Summary__c'
+            risk: this.fieldRiskSummary || 'Summary__c'
         };
 
         this.tabs.forEach((tab, idx) => {
             const fieldName = fieldMap[tab.id];
             const rawText = record[fieldName] || '';
-            console.log(`[AML Hydrate] Tab "${tab.id}" → field "${fieldName}" → ${rawText ? rawText.substring(0, 50) + '...' : 'EMPTY'}`);
             if (rawText) {
                 this.tabs[idx].rawResult = rawText;
                 this.tabs[idx].result = this.formatResponse(rawText);
+                this.tabs[idx].sections = this._parseIntoSections(rawText, tab.id);
                 this.tabs[idx].hasContent = true;
                 this.tabs[idx].isIdle = false;
                 this.tabs[idx].executedMode = 'SAVED';
@@ -1117,6 +1192,8 @@ export default class AmlIntelligenceTabs extends LightningElement {
     // FEATURE: COLLAPSIBLE SECTIONS
     // ==========================================
 
+    // Returns the STRUCTURAL sections only (id/header/bodyHtml). Collapse state is applied
+    // cheaply in the processedTabs getter so this expensive parse runs once per generation.
     _parseIntoSections(rawText, tabId) {
         if (!rawText) return [];
         // Split on **Header** pattern
@@ -1129,18 +1206,12 @@ export default class AmlIntelligenceTabs extends LightningElement {
             const headerMatch = part.match(/^\*\*([^*]+)\*\*/);
             const header = headerMatch ? headerMatch[1].trim() : '';
             const body = headerMatch ? part.replace(/^\*\*[^*]+\*\*/, '').trim() : part.trim();
-            if (!header && !body.trim()) return null;
             // Skip preamble text that has no header
             if (!header) return null;
-            const sectionId = `${tabId}_${idx}`;
-            const isCollapsed = !!this._collapsedSections[sectionId];
             return {
-                id: sectionId,
+                id: `${tabId}_${idx}`,
                 header,
-                bodyHtml: this.formatResponse(body),
-                isCollapsed,
-                isExpanded: !isCollapsed,
-                chevronClass: isCollapsed ? 'aml-chevron-icon collapsed' : 'aml-chevron-icon'
+                bodyHtml: this.formatResponse(body)
             };
         }).filter(Boolean);
     }
@@ -1267,10 +1338,13 @@ export default class AmlIntelligenceTabs extends LightningElement {
         }
     }
 
-    handleOpenSaveModal() { this.isSaveModalOpen = true; }
+    handleOpenSaveModal() { this._ackUnreviewed = false; this.isSaveModalOpen = true; }
     handleCloseSaveModal() { if (!this.isSaving) { this.isSaveModalOpen = false; } }
 
     handleSaveModeChange(event) { this._saveMode = event.detail.value; }
+    handleAckUnreviewedChange(event) { this._ackUnreviewed = event.target.checked; }
+    // Block confirm while saving, or until unreviewed tabs are explicitly acknowledged.
+    get saveBlocked() { return this.isSaving || (this.hasUnreviewedTabs && !this._ackUnreviewed); }
 
     _gatherSavePayload() {
         const payload = this.gatherContextData(true);
@@ -1291,9 +1365,6 @@ export default class AmlIntelligenceTabs extends LightningElement {
             payload.inputAnalyzerRecordId = this._selectedAnalyzerId;
         }
 
-        console.log('[AML Save] Full payload keys:', Object.keys(payload).join(', '));
-        console.log('[AML Save] Flagged items:', this.flaggedItems.length, '| Pinned:', this._pinnedItems.length);
-        console.log('[AML Save] Save mode:', this._saveMode, '| Analyzer ID:', this._selectedAnalyzerId || 'N/A');
         return payload;
     }
 
