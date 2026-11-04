@@ -2355,16 +2355,15 @@
             border-radius: 12px 12px 0 0;
           "
         >
-          <button
-            class="slds-button slds-button_icon slds-modal__close"
+          <lightning-button-icon
+            class="slds-modal__close"
+            icon-name="utility:close"
+            variant="bare"
+            size="large"
+            alternative-text="Close"
             title="Close"
             onclick={handleCloseOverrideModal}
-          >
-            <lightning-icon
-              icon-name="utility:close"
-              size="small"
-            ></lightning-icon>
-          </button>
+          ></lightning-button-icon>
           <h2
             id="amlOverrideTitle"
             class="slds-text-heading_medium slds-text-title_bold"
@@ -2404,22 +2403,17 @@
           ></lightning-textarea>
         </div>
         <footer class="slds-modal__footer" style="border-radius: 0 0 12px 12px">
-          <button
-            class="modern-btn modern-btn-secondary slds-var-m-right_x-small"
+          <lightning-button
+            class="slds-var-m-right_x-small"
+            variant="neutral"
+            label="Cancel"
             onclick={handleCloseOverrideModal}
-          >
-            Cancel
-          </button>
-          <button
-            class="modern-btn modern-btn-primary"
+          ></lightning-button>
+          <lightning-button
+            variant="destructive"
+            label="Apply Override"
             onclick={saveOverride}
-            style="
-              background: var(--danger-red);
-              border-color: var(--danger-red);
-            "
-          >
-            Apply Override
-          </button>
+          ></lightning-button>
         </footer>
       </div>
     </section>
@@ -2448,16 +2442,15 @@
             border-radius: 12px 12px 0 0;
           "
         >
-          <button
-            class="slds-button slds-button_icon slds-modal__close"
+          <lightning-button-icon
+            class="slds-modal__close"
+            icon-name="utility:close"
+            variant="bare"
+            size="large"
+            alternative-text="Close"
             title="Close"
             onclick={handleCloseRiskModal}
-          >
-            <lightning-icon
-              icon-name="utility:close"
-              size="small"
-            ></lightning-icon>
-          </button>
+          ></lightning-button-icon>
           <h2
             id="amlRiskMatrixTitle"
             class="slds-text-heading_medium slds-text-title_bold"
@@ -2507,12 +2500,11 @@
           </div>
         </div>
         <footer class="slds-modal__footer" style="border-radius: 0 0 12px 12px">
-          <button
-            class="modern-btn modern-btn-primary"
+          <lightning-button
+            variant="brand"
+            label="Close Matrix"
             onclick={handleCloseRiskModal}
-          >
-            Close Matrix
-          </button>
+          ></lightning-button>
         </footer>
       </div>
     </section>
@@ -2534,17 +2526,15 @@
     >
       <div class="slds-modal__container" style="max-width: 800px">
         <header class="slds-modal__header" style="border-radius: 12px 12px 0 0">
-          <button
-            class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse"
+          <lightning-button-icon
+            class="slds-modal__close"
+            icon-name="utility:close"
+            variant="bare-inverse"
+            size="large"
+            alternative-text="Close"
             title="Close"
             onclick={handleCloseCaseModal}
-          >
-            <lightning-icon
-              icon-name="utility:close"
-              size="small"
-              variant="inverse"
-            ></lightning-icon>
-          </button>
+          ></lightning-button-icon>
           <h2
             id="amlCaseTitle"
             class="slds-text-heading_medium slds-text-title_bold gradient-text"
@@ -2604,19 +2594,18 @@
           </template>
         </div>
         <footer class="slds-modal__footer" style="border-radius: 0 0 12px 12px">
-          <button
-            class="modern-btn modern-btn-secondary slds-var-m-right_x-small"
+          <lightning-button
+            class="slds-var-m-right_x-small"
+            variant="neutral"
+            label="Cancel"
             onclick={handleCloseCaseModal}
-          >
-            Cancel
-          </button>
-          <button
-            class="modern-btn modern-btn-primary"
-            onclick={handleCreateCase}
+          ></lightning-button>
+          <lightning-button
+            variant="brand"
+            label="Create Case"
             disabled={isCaseLoading}
-          >
-            Create Case
-          </button>
+            onclick={handleCreateCase}
+          ></lightning-button>
         </footer>
       </div>
     </section>
@@ -2638,17 +2627,15 @@
     >
       <div class="slds-modal__container" style="max-width: 500px">
         <header class="slds-modal__header" style="border-radius: 12px 12px 0 0">
-          <button
-            class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse"
+          <lightning-button-icon
+            class="slds-modal__close"
+            icon-name="utility:close"
+            variant="bare-inverse"
+            size="large"
+            alternative-text="Close"
             title="Close"
             onclick={handleCloseSaveModal}
-          >
-            <lightning-icon
-              icon-name="utility:close"
-              size="small"
-              variant="inverse"
-            ></lightning-icon>
-          </button>
+          ></lightning-button-icon>
           <h2
             id="amlSaveTitle"
             class="slds-text-heading_medium slds-text-title_bold gradient-text"
@@ -2769,27 +2756,19 @@
           </template>
         </div>
         <footer class="slds-modal__footer" style="border-radius: 0 0 12px 12px">
-          <button
-            class="modern-btn modern-btn-secondary slds-var-m-right_x-small"
-            onclick={handleCloseSaveModal}
+          <lightning-button
+            class="slds-var-m-right_x-small"
+            variant="neutral"
+            label="Cancel"
             disabled={isSaving}
-          >
-            Cancel
-          </button>
-          <button
-            class="modern-btn modern-btn-primary"
-            onclick={handleConfirmSave}
+            onclick={handleCloseSaveModal}
+          ></lightning-button>
+          <lightning-button
+            variant="success"
+            label="Confirm Save"
             disabled={saveBlocked}
-            style="
-              background: linear-gradient(
-                135deg,
-                var(--success-green) 0%,
-                #1a5c31 100%
-              );
-            "
-          >
-            Confirm Save
-          </button>
+            onclick={handleConfirmSave}
+          ></lightning-button>
         </footer>
       </div>
     </section>
@@ -2818,16 +2797,15 @@
             border-bottom: 1px solid var(--border-color);
           "
         >
-          <button
-            class="slds-button slds-button_icon slds-modal__close"
+          <lightning-button-icon
+            class="slds-modal__close"
+            icon-name="utility:close"
+            variant="bare"
+            size="large"
+            alternative-text="Close"
             title="Close"
             onclick={handleCloseSettings}
-          >
-            <lightning-icon
-              icon-name="utility:close"
-              size="small"
-            ></lightning-icon>
-          </button>
+          ></lightning-button-icon>
           <h2
             id="amlSettingsTitle"
             class="slds-text-heading_medium slds-text-title_bold"
@@ -3108,12 +3086,11 @@
           class="slds-modal__footer"
           style="border-radius: 0 0 12px 12px; background: var(--bg-subtle)"
         >
-          <button
-            class="modern-btn modern-btn-primary"
+          <lightning-button
+            variant="brand"
+            label="Apply &amp; Close"
             onclick={handleCloseSettings}
-          >
-            Apply & Close
-          </button>
+          ></lightning-button>
         </footer>
       </div>
     </section>

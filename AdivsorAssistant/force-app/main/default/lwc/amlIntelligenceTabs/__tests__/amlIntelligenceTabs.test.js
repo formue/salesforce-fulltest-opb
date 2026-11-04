@@ -123,6 +123,24 @@ describe("modals", () => {
     await flush();
     expect(qa(el, ".slds-modal")).toHaveLength(1);
   });
+
+  // Slice 3a: modal footer + close buttons are base components, not raw
+  // <button class="modern-btn">.
+  it("uses base components for the settings modal footer and close button", async () => {
+    const el = await mount();
+    q(el, 'button[title="Model Settings"]').click();
+    await flush();
+
+    const modal = q(el, ".slds-modal");
+    expect(modal.querySelectorAll("lightning-button")).toHaveLength(1);
+    expect(modal.querySelectorAll(".modern-btn")).toHaveLength(0);
+
+    const close = modal.querySelector(
+      "lightning-button-icon.slds-modal__close"
+    );
+    expect(close).not.toBeNull();
+    expect(close.alternativeText).toBe("Close");
+  });
 });
 
 describe("saved-record hydration", () => {
