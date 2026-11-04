@@ -468,9 +468,6 @@ export default class AmlIntelligenceTabs extends LightningElement {
     });
   }
 
-  get overallProgressStyle() {
-    return `width: ${this.overallProgress}%`;
-  }
   get displayOverallProgress() {
     return Number(this.overallProgress).toFixed(1);
   }

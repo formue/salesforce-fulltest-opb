@@ -1200,9 +1200,10 @@
                 >{displayOverallProgress}%</span
               >
             </div>
-            <div class="progress-track">
-              <div class="progress-fill" style={overallProgressStyle}></div>
-            </div>
+            <lightning-progress-bar
+              value={overallProgress}
+              size="large"
+            ></lightning-progress-bar>
           </div>
         </template>
 
@@ -1627,12 +1628,10 @@
                               </div>
                             </div>
                             <!-- Internal Simulator Progress Bar -->
-                            <div class="ai-determinate-progress">
-                              <div
-                                class="ai-determinate-progress-fill"
-                                style={tab.progressStyle}
-                              ></div>
-                            </div>
+                            <lightning-progress-bar
+                              value={tab.progress}
+                              size="small"
+                            ></lightning-progress-bar>
                           </div>
                         </div>
                         <div
@@ -2388,16 +2387,13 @@
                 Agentforce is drafting the case details...
               </p>
               <div
-                class="ai-determinate-progress"
-                style="width: 150px; margin-top: 8px"
+                class="slds-is-relative slds-var-m-top_medium"
+                style="height: 2rem"
               >
-                <div
-                  class="ai-determinate-progress-fill"
-                  style="
-                    width: 100%;
-                    animation: pulse-opacity 1s infinite alternate;
-                  "
-                ></div>
+                <lightning-spinner
+                  size="small"
+                  alternative-text="Agentforce is drafting the case details"
+                ></lightning-spinner>
               </div>
             </div>
           </template>

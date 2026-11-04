@@ -215,17 +215,6 @@
   transform: translateY(-1px);
 }
 
-.modern-btn-secondary {
-  background: var(--bg-surface);
-  color: var(--text-main);
-  border: 1px solid var(--border-color);
-}
-.modern-btn-secondary:hover {
-  background: var(--bg-subtle);
-  border-color: var(--brand-accent);
-  transform: translateY(-1px);
-}
-
 .modern-btn-outline {
   background: var(--bg-surface);
   color: var(--brand-accent);
@@ -233,16 +222,6 @@
 }
 .modern-btn-outline:hover {
   background: var(--bg-subtle);
-  transform: translateY(-1px);
-}
-
-.modern-btn-text {
-  background: transparent;
-  color: var(--text-muted);
-}
-.modern-btn-text:hover {
-  color: var(--brand-accent);
-  background: rgba(37, 99, 235, 0.05);
   transform: translateY(-1px);
 }
 
@@ -432,22 +411,6 @@
   }
 }
 
-.ai-determinate-progress {
-  width: 100%;
-  height: 6px;
-  background: var(--border-color);
-  border-radius: 10px;
-  margin-top: 10px;
-  overflow: hidden;
-}
-
-.ai-determinate-progress-fill {
-  height: 100%;
-  background: linear-gradient(90deg, var(--brand-dark), var(--brand-accent));
-  border-radius: 10px;
-  transition: width 0.4s ease-out;
-}
-
 /* Laser Skeleton Loader */
 .laser-scanner {
   position: absolute;
@@ -552,20 +515,6 @@
   display: flex;
   justify-content: space-between;
   margin-bottom: 8px;
-}
-
-.progress-track {
-  width: 100%;
-  height: 8px;
-  background: var(--border-color);
-  border-radius: 10px;
-  overflow: hidden;
-}
-
-.progress-fill {
-  height: 100%;
-  background: linear-gradient(90deg, var(--brand-dark), var(--brand-accent));
-  transition: width 0.4s ease-in-out;
 }
 
 /* ==========================================

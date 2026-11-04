@@ -207,6 +207,22 @@ describe("in-content actions (slice 3c)", () => {
   });
 });
 
+describe("progress (slice 4)", () => {
+  it("uses lightning-progress-bar for the per-tab simulator", async () => {
+    generateAMLSection.mockResolvedValue("result text");
+    const el = await mount({ promptCoreSnapshot: "Prompt_Core" });
+
+    qa(el, "lightning-button")
+      .find((b) => b.label === "Generate Insight")
+      .click();
+    await flush();
+
+    expect(qa(el, "lightning-progress-bar").length).toBeGreaterThan(0);
+    expect(qa(el, ".progress-track")).toHaveLength(0);
+    expect(qa(el, ".ai-determinate-progress")).toHaveLength(0);
+  });
+});
+
 describe("saved-record hydration", () => {
   const SAVED = {
     Id: "a0X000000000001AAA",
