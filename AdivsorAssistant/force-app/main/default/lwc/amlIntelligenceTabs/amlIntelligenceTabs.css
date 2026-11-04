@@ -1,34 +1,46 @@
 /* ==========================================
-   AML Intelligence Tabs - wealthPlan Design System
-   Phase 1: Full CSS variable migration
+   AML Intelligence Tabs
+   Shares the wealthPlan chrome with its sibling components; interior styling
+   is migrating to SLDS base components and SLDS 2 global styling hooks.
    ========================================== */
 
 /* ==========================================
-   0. DESIGN TOKENS (wealthPlan)
+   0. DESIGN TOKENS
+   ==========================================
+   Repointed at SLDS 2 global styling hooks, each with the previous hex as a
+   fallback so an unresolved hook renders exactly what it rendered before.
+   Convention mirrors advisorAnalyticsDashboard.css, the repo's SLDS 2
+   precedent. Palette ramps (-base-N) are used deliberately: they keep this
+   component coherent with its siblings (advisorWealthPlan /
+   advisorMeetingSummary). They are NOT the light-dark() adaptive family, so
+   this does not provide dark mode -- that is out of scope by decision.
+
+   NOTE: the PALETTE constant in amlIntelligenceTabs.js duplicates several of
+   these values because strings injected into lightning-formatted-rich-text
+   render in its own shadow root. Keep the two in sync.
    ========================================== */
 :host {
-  /* Palette aligned with the sibling components (advisorWealthPlan / advisorMeetingSummary) */
-  --brand-dark: #0a1628;
-  --brand-accent: #2563eb; /* financial blue — primary interactive colour */
-  --brand-accent-dark: #1d4ed8; /* darker blue for hover */
+  --brand-dark: var(--slds-g-color-neutral-base-10, #0a1628);
+  --brand-accent: var(--slds-g-color-brand-base-30, #2563eb);
   --brand-purple: #1e3a5f;
-  --brand-teal: #0369a1;
-  --success-green: #4a7c59;
-  --danger-red: #c0392b;
-  --warning-amber: #d97706;
-  --text-main: #0f1c2d;
-  --text-secondary: #2d4461;
-  --text-muted: #5a6a7e;
-  --border-color: #dde4ed;
-  --bg-surface: #ffffff;
-  --bg-subtle: #f6f8fa;
+  --success-green: var(--slds-g-color-success-base-30, #4a7c59);
+  --danger-red: var(--slds-g-color-error-base-30, #c0392b);
+  --warning-amber: var(--slds-g-color-warning-base-30, #d97706);
+  --text-main: var(--slds-g-color-neutral-base-10, #0f1c2d);
+  --text-muted: var(--slds-g-color-neutral-base-50, #5a6a7e);
+  --border-color: var(--slds-g-color-neutral-base-90, #dde4ed);
+  --bg-surface: var(--slds-g-color-neutral-base-100, #ffffff);
+  --bg-subtle: var(--slds-g-color-neutral-base-95, #f6f8fa);
+  /* No SLDS 2 elevation hook is relied on here -- these stay literal rather
+     than guess a hook name that would silently fall back. */
   --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
   --shadow-hover: 0 8px 32px rgba(0, 0, 0, 0.1), 0 2px 4px rgba(0, 0, 0, 0.04);
   --radius-xl: 20px;
   --radius-lg: 16px;
   --radius-md: 12px;
   --radius-sm: 8px;
-  font-family: "Salesforce Sans", system-ui, sans-serif;
+  /* font-family intentionally not set: inherit the Lightning host's font so
+     the component follows org theming instead of pinning 'Salesforce Sans'. */
 }
 
 /* ==========================================
@@ -38,11 +50,6 @@
   background: transparent;
   position: relative;
   padding-bottom: 20px;
-}
-
-.modern-card {
-  --lwc-cardColorBackground: transparent;
-  --lwc-cardColorBorder: transparent;
 }
 
 .modern-header {
@@ -796,7 +803,7 @@
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
   padding: 12px;
-  font-family: "Salesforce Sans", system-ui, sans-serif;
+  font-family: inherit;
   font-size: 0.85rem;
   color: var(--text-main);
   background: var(--bg-subtle);
@@ -1114,7 +1121,7 @@
   transition: background 0.15s;
   background: transparent;
   border: none;
-  font-family: "Salesforce Sans", system-ui, sans-serif;
+  font-family: inherit;
 }
 .aml-guide-header:hover {
   background: var(--bg-subtle);
@@ -1167,7 +1174,7 @@
   font-size: 0.75rem;
   color: var(--text-muted);
   cursor: pointer;
-  font-family: "Salesforce Sans", system-ui, sans-serif;
+  font-family: inherit;
   font-weight: 600;
   transition: all 0.15s;
 }
