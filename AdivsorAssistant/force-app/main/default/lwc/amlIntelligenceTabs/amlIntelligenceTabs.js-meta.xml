@@ -145,6 +145,55 @@
         default="Risk_Score__c"
         description="API name of the number field storing the risk score."
       />
+      <property
+        name="fieldNotesCoreSnapshot"
+        type="String"
+        label="21. Field: Core Snapshot Notes"
+        default="Core_Snapshot_Notes__c"
+        description="API name of the field storing analyst notes for Core Snapshot."
+      />
+      <property
+        name="fieldNotesRecentActivity"
+        type="String"
+        label="22. Field: Recent Activity Notes"
+        default="Recent_Activities_Notes__c"
+        description="API name of the field storing analyst notes for Recent Activity."
+      />
+      <property
+        name="fieldNotesFinancialProfile"
+        type="String"
+        label="23. Field: Financial Profile Notes"
+        default="Financial_Profile_Notes__c"
+        description="API name of the field storing analyst notes for Financial Profile."
+      />
+      <property
+        name="fieldNotesTransactions"
+        type="String"
+        label="24. Field: Transactions Notes"
+        default="Transaction_Notes__c"
+        description="API name of the field storing analyst notes for Transactions."
+      />
+      <property
+        name="fieldNotesRiskSummary"
+        type="String"
+        label="25. Field: Risk Summary Notes"
+        default="Summary_Notes__c"
+        description="API name of the field storing analyst notes for Risk Summary."
+      />
+      <property
+        name="fieldPinnedItems"
+        type="String"
+        label="26. Field: Pinned Items"
+        default="Pinned_Items__c"
+        description="API name of the field storing pinned items."
+      />
+      <property
+        name="fieldFlaggedItems"
+        type="String"
+        label="27. Field: Flagged Items"
+        default="Flagged_Items__c"
+        description="API name of the field storing flagged items."
+      />
         </targetConfig>
     </targetConfigs>
 </LightningComponentBundle>
