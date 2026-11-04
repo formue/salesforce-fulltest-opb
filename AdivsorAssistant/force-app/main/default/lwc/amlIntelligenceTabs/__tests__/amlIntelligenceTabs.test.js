@@ -223,6 +223,27 @@ describe("progress (slice 4)", () => {
   });
 });
 
+describe("empty states (slice 8)", () => {
+  it("renders the idle state as an SLDS box with no inline styling", async () => {
+    const el = await mount({ promptCoreSnapshot: "Prompt_Core" });
+    const idle = q(el, ".aml-empty-state");
+    expect(idle).not.toBeNull();
+    expect(idle.classList.contains("slds-box")).toBe(true);
+    expect(idle.getAttribute("style")).toBeNull();
+    expect(qa(el, ".modern-state-box")).toHaveLength(0);
+  });
+
+  it("uses utility:success rather than an --sds-c-* icon override", async () => {
+    const el = await mount({ promptCoreSnapshot: "Prompt_Core" });
+    const icons = qa(el, ".aml-empty-state__item lightning-icon");
+    expect(icons.length).toBeGreaterThan(0);
+    icons.forEach((i) => {
+      expect(i.iconName).toBe("utility:success");
+      expect(i.getAttribute("style")).toBeNull();
+    });
+  });
+});
+
 describe("saved-record hydration", () => {
   const SAVED = {
     Id: "a0X000000000001AAA",

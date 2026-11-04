@@ -35,10 +35,10 @@
      than guess a hook name that would silently fall back. */
   --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
   --shadow-hover: 0 8px 32px rgba(0, 0, 0, 0.1), 0 2px 4px rgba(0, 0, 0, 0.04);
-  --radius-xl: 20px;
-  --radius-lg: 16px;
-  --radius-md: 12px;
-  --radius-sm: 8px;
+  --radius-xl: 0.75rem;
+  --radius-lg: 0.5rem;
+  --radius-md: 0.25rem;
+  --radius-sm: 0.25rem;
   /* font-family intentionally not set: inherit the Lightning host's font so
      the component follows org theming instead of pinning 'Salesforce Sans'. */
 }
@@ -1346,4 +1346,49 @@ button.aml-gauge-button {
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ==========================================
+   IDLE / EMPTY STATE
+   ========================================== */
+.aml-empty-state {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.aml-empty-state__icon {
+  display: inline-block;
+  padding: 0.75rem;
+  background: var(--bg-subtle);
+  border: 1px dashed var(--border-color);
+  border-radius: 50%;
+}
+
+.aml-empty-state__desc {
+  max-width: 25rem;
+  margin-left: auto;
+  margin-right: auto;
+  font-size: 0.85rem;
+}
+
+.aml-empty-state__list {
+  display: inline-block;
+  background: var(--bg-surface);
+  padding: 0.75rem 1.25rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+}
+
+.aml-empty-state__item {
+  display: flex;
+  align-items: center;
+  color: var(--text-main);
+  font-weight: 500;
+  font-size: 0.85rem;
+}
+
+.aml-empty-state_pending {
+  background: var(--bg-subtle);
+  border-style: dashed;
 }
