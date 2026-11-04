@@ -1531,12 +1531,15 @@ export default class AmlIntelligenceTabs extends LightningElement {
         `<div class="slds-notify slds-notify_alert slds-theme_alert-texture slds-theme_error" style="border-radius:8px;"><h2><b>Error:</b> ${error.body?.message || error.message}</h2></div>`;
       this.tabs[tabIndex].hasContent = true;
     } finally {
-      if (this.tabs[tabIndex].isAborted) return;
-      clearInterval(this.tabs[tabIndex].progressInterval);
-      this.tabs[tabIndex].progress = 100;
-      this.tabs[tabIndex].isLoading = false;
-      this.updateOverallProgress();
+      // Guard expressed as a wrapper rather than an early `return`: a return
+      // inside finally overrides any in-flight exception or return from
+      // try/catch, so it would silently swallow a future rethrow.
+      // The abort path is already fully handled in catch.
       if (!this.tabs[tabIndex].isAborted) {
+        clearInterval(this.tabs[tabIndex].progressInterval);
+        this.tabs[tabIndex].progress = 100;
+        this.tabs[tabIndex].isLoading = false;
+        this.updateOverallProgress();
         this._logAction(
           "complete",
           `${this.tabs[tabIndex].label} analysis complete`,
