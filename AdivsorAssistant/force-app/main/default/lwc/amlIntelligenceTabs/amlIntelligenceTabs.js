@@ -72,6 +72,9 @@ export default class AmlIntelligenceTabs extends LightningElement {
 
   // Batch Execution (Run All) State
   isQueueRunning = false;
+  _hideBarTimeout = null;
+  _runStartedAt = 0;
+  @track _runElapsedLabel = "";
   @track showOverallProgress = false;
   @track overallProgress = 0;
   @track batchExecutionMode = "parallel"; // Determines if 'Run All' runs tabs at the same time or sequentially
@@ -207,6 +210,7 @@ export default class AmlIntelligenceTabs extends LightningElement {
       if (tab.progressInterval) clearInterval(tab.progressInterval);
     });
     Object.values(this._reviewTimers).forEach((t) => clearTimeout(t));
+    clearTimeout(this._hideBarTimeout);
   }
 
   /**
@@ -467,7 +471,28 @@ export default class AmlIntelligenceTabs extends LightningElement {
   }
 
   get displayOverallProgress() {
-    return Number(this.overallProgress).toFixed(1);
+    return Math.round(this.overallProgress);
+  }
+
+  /**
+   * Replaces the old static "Agentforce Batch Processing" title. Names the
+   * section only in serial mode -- in the default parallel mode several tabs
+   * run at once, so naming one of them would be arbitrary.
+   */
+  get batchStatusLabel() {
+    const total = this.tabs.length;
+    const done = this.tabs.filter((t) => t.hasContent).length;
+    const running = this.tabs.filter((t) => t.isLoading);
+    const elapsed = this._runElapsedLabel
+      ? ` \u00b7 ${this._runElapsedLabel}`
+      : "";
+
+    if (running.length === 0) {
+      return `Agentforce \u00b7 ${done} of ${total} complete${elapsed}`;
+    }
+    const what =
+      running.length === 1 ? running[0].label : `${running.length} sections`;
+    return `Analyzing ${what} \u00b7 ${done} of ${total} complete${elapsed}`;
   }
   get allSectionsAnalyzed() {
     return this.tabs.length > 0 && this.tabs.every((tab) => tab.hasContent);
@@ -1166,6 +1191,24 @@ export default class AmlIntelligenceTabs extends LightningElement {
   /**
    * @description Recalculates the master top-level progress bar. It aggregates the progress of all tabs safely.
    */
+  /**
+   * Recomputes the run-level elapsed label. Deliberately rides the existing
+   * 300ms progress interval rather than starting its own timer: the file
+   * already carries 5 @lwc/lwc/no-async-operation errors and the gate is
+   * "no new ones". Writes only when the whole-second value changes, so this
+   * is ~1 reactive update per second rather than 3.3.
+   */
+  _updateRunElapsed() {
+    if (!this._runStartedAt) return;
+    const secs = Math.floor((Date.now() - this._runStartedAt) / 1000);
+    // Below 3s the counter is noise ("0s" flashing past); it only earns its
+    // place once the wait is long enough to be worth measuring.
+    const label = secs < 3 ? "" : `${secs}s`;
+    if (label !== this._runElapsedLabel) {
+      this._runElapsedLabel = label;
+    }
+  }
+
   updateOverallProgress() {
     if (!this.showOverallProgress) return;
     const totalProgress = this.tabs.reduce(
@@ -1173,11 +1216,9 @@ export default class AmlIntelligenceTabs extends LightningElement {
       0
     );
     this.overallProgress = totalProgress / this.tabs.length;
-    if (this.overallProgress >= 100) {
-      setTimeout(() => {
-        this.showOverallProgress = false;
-      }, 1500);
-    }
+    // The bar is hidden by startQueue's finally block, not by a progress
+    // threshold. An aborted tab stays at hasContent:false/progress:0 forever,
+    // so `overallProgress >= 100` was unsatisfiable and the bar got stuck.
   }
 
   // ==========================================
@@ -1227,8 +1268,10 @@ export default class AmlIntelligenceTabs extends LightningElement {
     this._reviewedTabs = {};
     Object.values(this._reviewTimers).forEach((t) => clearTimeout(t));
     this._reviewTimers = {};
+    clearTimeout(this._hideBarTimeout);
     this.showOverallProgress = false;
     this.overallProgress = 0;
+    this._runElapsedLabel = "";
 
     this._logAction(
       "newAnalysis",
@@ -1237,25 +1280,37 @@ export default class AmlIntelligenceTabs extends LightningElement {
   }
 
   handleRunAll() {
+    // Guard here, not only in startQueue: startQueue's early return would skip
+    // the finally block that retires the progress bar.
+    if (this.isQueueRunning) return;
+    let queued = 0;
     this.tabs.forEach((tab) => {
       if (!tab.isLoading && !tab.isPending) {
         tab.isIdle = false;
         tab.isPending = true;
         tab.hasContent = false;
         tab.progress = 0;
+        queued++;
       }
     });
+    if (!queued) return;
     this._isLoadedFromSaved = false;
+    clearTimeout(this._hideBarTimeout);
     this.showOverallProgress = true;
     this.overallProgress = 0;
+    this._runStartedAt = Date.now();
+    this._runElapsedLabel = "";
     this._logAction("batchRun", "Run All initiated");
     this.startQueue();
   }
 
   handleRefreshAll() {
+    if (this.isQueueRunning) return;
+    let queued = 0;
     this.tabs.forEach((tab) => {
       if (!tab.isLoading && !tab.isPending) {
         tab.isPending = true;
+        queued++;
         tab.feedback = null;
         tab.riskScore = null;
         tab.executedMode = null;
@@ -1266,8 +1321,12 @@ export default class AmlIntelligenceTabs extends LightningElement {
         tab.progress = 0;
       }
     });
+    if (!queued) return;
+    clearTimeout(this._hideBarTimeout);
     this.showOverallProgress = true;
     this.overallProgress = 0;
+    this._runStartedAt = Date.now();
+    this._runElapsedLabel = "";
     this._logAction("refresh", "Refresh All initiated");
     this.startQueue();
   }
@@ -1286,6 +1345,27 @@ export default class AmlIntelligenceTabs extends LightningElement {
     if (this.isQueueRunning) return;
     this.isQueueRunning = true;
 
+    try {
+      await this._drainQueue();
+    } finally {
+      // Queue termination is observable; "progress reached 100" is not.
+      // Sweep anything still queued, then retire the bar.
+      this.tabs.forEach((t, i) => {
+        if (t.isPending) {
+          this.tabs[i].isPending = false;
+          this.tabs[i].isIdle = !this.tabs[i].hasContent;
+        }
+      });
+      this.isQueueRunning = false;
+      this.updateOverallProgress();
+      clearTimeout(this._hideBarTimeout);
+      this._hideBarTimeout = setTimeout(() => {
+        this.showOverallProgress = false;
+      }, 1500);
+    }
+  }
+
+  async _drainQueue() {
     // Phase 1: Run all independent tabs (Everything except Risk)
     const pendingIndependent = this.tabs
       .filter((t) => t.isPending && t.id !== "risk")
@@ -1315,8 +1395,6 @@ export default class AmlIntelligenceTabs extends LightningElement {
         await this.executeTabFlow(tabId);
       }
     }
-
-    this.isQueueRunning = false;
   }
 
   /**
@@ -1407,6 +1485,7 @@ export default class AmlIntelligenceTabs extends LightningElement {
         );
         this.tabs[tabIndex].progress = Math.min(maxWait, current + increment);
       }
+      this._updateRunElapsed();
       this.updateOverallProgress();
     }, 300);
 

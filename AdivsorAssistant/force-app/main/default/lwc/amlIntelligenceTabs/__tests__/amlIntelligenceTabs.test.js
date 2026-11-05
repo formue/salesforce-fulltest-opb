@@ -350,6 +350,64 @@ describe("empty states (slice 8)", () => {
   });
 });
 
+describe("batch progress bar (slice 1)", () => {
+  useFakeTimers();
+
+  it("shows the bar during a run and hides it when the queue ends", async () => {
+    generateAMLSection.mockResolvedValue("RESULT");
+    const el = await startRun();
+    expect(q(el, ".overall-progress-container")).not.toBeNull();
+
+    await tick(5000);
+    expect(q(el, ".overall-progress-container")).toBeNull();
+  });
+
+  // REGRESSION. An aborted tab is left hasContent:false, progress:0 forever,
+  // so the old `overallProgress >= 100` hide predicate was unsatisfiable: a
+  // 5-tab run caps at (4*100+0)/5 = 80% and the bar never went away.
+  // Verified red before the fix, sitting at 80.0%.
+  it("hides the bar after a tab is aborted", async () => {
+    generateAMLSection.mockResolvedValue("RESULT");
+    const el = await startRun();
+
+    qa(el, "lightning-button")
+      .find((b) => b.label === "Stop")
+      .click();
+    await flush();
+    await tick(8000);
+
+    expect(q(el, ".overall-progress-container")).toBeNull();
+  });
+
+  it("shows a whole-number percentage, not false precision", async () => {
+    generateAMLSection.mockResolvedValue("RESULT");
+    const el = await startRun();
+    await tick(1000);
+
+    const pct = q(el, ".progress-percent");
+    expect(pct).not.toBeNull();
+    expect(pct.textContent.trim()).toMatch(/^\d+%$/);
+  });
+
+  it("names what is running and how many are done", async () => {
+    generateAMLSection.mockResolvedValue("RESULT");
+    const el = await startRun();
+    await tick(1000);
+
+    const title = q(el, ".progress-title").textContent;
+    expect(title).toContain("of 5");
+    expect(title).not.toContain("Agentforce Batch Processing");
+  });
+
+  it("announces progress to assistive tech", async () => {
+    generateAMLSection.mockResolvedValue("RESULT");
+    const el = await startRun();
+    expect(q(el, ".overall-progress-container").getAttribute("aria-live")).toBe(
+      "polite"
+    );
+  });
+});
+
 describe("saved-record hydration", () => {
   const SAVED = {
     Id: "a0X000000000001AAA",
