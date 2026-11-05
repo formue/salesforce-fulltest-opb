@@ -502,6 +502,158 @@ describe("cancel (slice 2)", () => {
   });
 });
 
+describe("failed sections (slice 4)", () => {
+  useFakeTimers();
+
+  const ONE = { promptCoreSnapshot: "Prompt_Core" };
+  const runOne = async (el) => {
+    qa(el, "lightning-button")
+      .find((b) => b.label === "Generate Insight" || b.label === "Try Again")
+      .click();
+    await tick(3000);
+  };
+
+  it("shows a real error state, not a hand-rolled alert", async () => {
+    generateAMLSection.mockRejectedValue({ body: { message: "Row lock" } });
+    const el = await mount(ONE);
+    await runOne(el);
+
+    const pane = q(el, ".aml-empty-state_error");
+    expect(pane).not.toBeNull();
+    expect(pane.textContent).toContain("Row lock");
+    expect(qa(el, ".slds-notify")).toHaveLength(0);
+  });
+
+  it("marks the tab as failed, not complete", async () => {
+    generateAMLSection.mockRejectedValue({ body: { message: "boom" } });
+    const el = await mount(ONE);
+    await runOne(el);
+
+    const tab = q(el, '[role="tab"]');
+    expect(tab.className).toContain("tab-error");
+    expect(tab.className).not.toContain("tab-complete");
+  });
+
+  it("keeps Save and Draft Case locked when a section failed", async () => {
+    generateAMLSection.mockRejectedValue({ body: { message: "boom" } });
+    const el = await startRun();
+    await tick(5000);
+
+    const labels = qa(el, "lightning-button").map((b) => b.label);
+    expect(labels).not.toContain("Save");
+    expect(labels).not.toContain("Draft Case");
+  });
+
+  // REGRESSION. The catch wrote `result` but never `rawResult`, and the reset
+  // block at the top of executeTabFlow never cleared it either. gatherContextData
+  // -> _gatherSavePayload reads rawResult, so a tab that succeeded, was rerun and
+  // failed would silently save the PREVIOUS run's text under a fresh timestamp.
+  // On HEAD all five tabs end up hasContent:true (errors counted as successes),
+  // so Save unlocks and the payload carries the stale text -- this fails there.
+  it("never saves a previous run's text for a failed section", async () => {
+    generateAMLSection.mockResolvedValue("GOOD CORE TEXT");
+    const el = await mount({
+      ...ALL_PROMPTS,
+      flowApiNameSaveProfile: "Save_Flow"
+    });
+
+    // 1. every section succeeds
+    qa(el, "lightning-button")
+      .find((b) => b.label === "Run All")
+      .click();
+    await tick(6000);
+
+    // 2. core is rerun and fails
+    generateAMLSection.mockRejectedValue({ body: { message: "boom" } });
+    qa(el, "lightning-button")
+      .find((b) => b.label === "Rerun Insight")
+      .click();
+    await tick(3000);
+
+    // 3. Save is now locked, so the stale text cannot reach Salesforce at all.
+    expect(
+      qa(el, "lightning-button").find((b) => b.label === "Save")
+    ).toBeUndefined();
+
+    // 4. After a successful retry the payload carries the NEW text, proving
+    //    rawResult was cleared rather than left holding the old run.
+    generateAMLSection.mockResolvedValue("RECOVERED CORE TEXT");
+    qa(el, "lightning-button")
+      .find((b) => b.label === "Try Again")
+      .click();
+    await tick(3000);
+
+    generateAMLSection.mockClear();
+    qa(el, "lightning-button")
+      .find((b) => b.label === "Save")
+      .click();
+    await flush();
+    qa(el, "lightning-button")
+      .find((b) => b.label === "Confirm Save")
+      .click();
+    await tick(2000);
+
+    const call = generateAMLSection.mock.calls.find(
+      (c) => c[0]?.additionalInputs?.inputSaveMode
+    );
+    expect(call).toBeDefined();
+    expect(call[0].additionalInputs.inputCoreSnapshot).toBe(
+      "RECOVERED CORE TEXT"
+    );
+  });
+
+  // REGRESSION. totalContentTabs filters on hasContent, but reviewedTabCount
+  // is Object.keys(_reviewedTabs).length and _startReviewTimer had already
+  // written the key. Without deleting it on failure the tab leaves the
+  // denominator while staying in the numerator -> "2/1 reviewed".
+  it("keeps the review counter within its denominator", async () => {
+    generateAMLSection.mockResolvedValue("GOOD");
+    const el = await mount({
+      promptCoreSnapshot: "Prompt_Core",
+      promptRecentActivity: "Prompt_Activity"
+    });
+
+    qa(el, "lightning-button")
+      .find((b) => b.label === "Run All")
+      .click();
+    await tick(10000, 30);
+
+    // Visit both tabs so both get marked reviewed, then return to the first.
+    qa(el, '[role="tab"]')[1].click();
+    await tick(6000);
+    qa(el, '[role="tab"]')[0].click();
+    await tick(6000);
+
+    const before = q(el, ".aml-review-progress");
+    expect(before.textContent).toContain("2/2");
+
+    // Fail the active (already-reviewed) tab. Without the _reviewedTabs
+    // delete this reads "2/1".
+    generateAMLSection.mockRejectedValue({ body: { message: "boom" } });
+    qa(el, "lightning-button")
+      .find((b) => b.label === "Rerun Insight")
+      .click();
+    await tick(3000);
+
+    const after = q(el, ".aml-review-progress");
+    expect(after.textContent).toContain("1/1");
+  });
+
+  it("clears the error when the section is retried successfully", async () => {
+    generateAMLSection.mockRejectedValue({ body: { message: "boom" } });
+    const el = await mount(ONE);
+    await runOne(el);
+    expect(q(el, ".aml-empty-state_error")).not.toBeNull();
+
+    generateAMLSection.mockResolvedValue("RECOVERED");
+    await runOne(el);
+
+    expect(q(el, ".aml-empty-state_error")).toBeNull();
+    const values = qa(el, "lightning-formatted-rich-text").map((n) => n.value);
+    expect(values.some((v) => v && v.includes("RECOVERED"))).toBe(true);
+  });
+});
+
 describe("saved-record hydration", () => {
   const SAVED = {
     Id: "a0X000000000001AAA",

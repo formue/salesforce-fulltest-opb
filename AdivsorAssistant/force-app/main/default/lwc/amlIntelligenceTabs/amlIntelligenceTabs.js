@@ -248,7 +248,9 @@ export default class AmlIntelligenceTabs extends LightningElement {
         executedRuns: 0,
         drafts: [],
         showAuditTrail: false,
-        isAborted: false
+        isAborted: false,
+        hasError: false,
+        errorMessage: ""
       },
       {
         id: "activity",
@@ -278,7 +280,9 @@ export default class AmlIntelligenceTabs extends LightningElement {
         executedRuns: 0,
         drafts: [],
         showAuditTrail: false,
-        isAborted: false
+        isAborted: false,
+        hasError: false,
+        errorMessage: ""
       },
       {
         id: "financials",
@@ -308,7 +312,9 @@ export default class AmlIntelligenceTabs extends LightningElement {
         executedRuns: 0,
         drafts: [],
         showAuditTrail: false,
-        isAborted: false
+        isAborted: false,
+        hasError: false,
+        errorMessage: ""
       },
       {
         id: "transactions",
@@ -338,7 +344,9 @@ export default class AmlIntelligenceTabs extends LightningElement {
         executedRuns: 0,
         drafts: [],
         showAuditTrail: false,
-        isAborted: false
+        isAborted: false,
+        hasError: false,
+        errorMessage: ""
       },
       {
         id: "risk",
@@ -372,7 +380,9 @@ export default class AmlIntelligenceTabs extends LightningElement {
         executedRuns: 0,
         drafts: [],
         showAuditTrail: false,
-        isAborted: false
+        isAborted: false,
+        hasError: false,
+        errorMessage: ""
       }
     ].filter((tab) => tab.flowApiName);
 
@@ -417,6 +427,9 @@ export default class AmlIntelligenceTabs extends LightningElement {
       } else if (tab.isPending) {
         tabClass += " tab-pending";
         iconClass += " icon-pending";
+      } else if (tab.hasError) {
+        tabClass += " tab-error";
+        iconClass += " icon-error";
       }
       // Amber dot on unreviewed tabs with content
       if (tab.hasContent && !this._reviewedTabs[tab.id]) {
@@ -646,20 +659,25 @@ export default class AmlIntelligenceTabs extends LightningElement {
         isDone: t.hasContent,
         isLoading: t.isLoading,
         isPending: t.isPending,
+        hasError: t.hasError,
         statusLabel: t.hasContent
           ? "Complete"
           : t.isLoading
             ? "Running..."
             : t.isPending
               ? "Queued"
-              : "Not started",
+              : t.hasError
+                ? "Failed"
+                : "Not started",
         dotClass: t.hasContent
           ? "aml-dep-dot aml-dep-done"
           : t.isLoading
             ? "aml-dep-dot aml-dep-loading"
             : t.isPending
               ? "aml-dep-dot aml-dep-pending"
-              : "aml-dep-dot aml-dep-idle"
+              : t.hasError
+                ? "aml-dep-dot aml-dep-error"
+                : "aml-dep-dot aml-dep-idle"
       }));
   }
   get allDependenciesMet() {
@@ -1248,7 +1266,7 @@ export default class AmlIntelligenceTabs extends LightningElement {
   updateOverallProgress() {
     if (!this.showOverallProgress) return;
     const totalProgress = this.tabs.reduce(
-      (sum, t) => sum + (t.hasContent ? 100 : t.progress),
+      (sum, t) => sum + (t.hasContent || t.hasError ? 100 : t.progress),
       0
     );
     this.overallProgress = totalProgress / this.tabs.length;
@@ -1281,6 +1299,8 @@ export default class AmlIntelligenceTabs extends LightningElement {
       this.tabs[idx].drafts = [];
       this.tabs[idx].showAuditTrail = false;
       this.tabs[idx].isAborted = false;
+      this.tabs[idx].hasError = false;
+      this.tabs[idx].errorMessage = "";
       if (this.tabs[idx].progressInterval) {
         clearInterval(this.tabs[idx].progressInterval);
       }
@@ -1325,6 +1345,7 @@ export default class AmlIntelligenceTabs extends LightningElement {
         tab.isIdle = false;
         tab.isPending = true;
         tab.hasContent = false;
+        tab.hasError = false;
         tab.progress = 0;
         queued++;
       }
@@ -1355,6 +1376,7 @@ export default class AmlIntelligenceTabs extends LightningElement {
         tab.drafts = [];
         tab.showAuditTrail = false;
         tab.hasContent = false;
+        tab.hasError = false;
         tab.progress = 0;
       }
     });
@@ -1486,6 +1508,8 @@ export default class AmlIntelligenceTabs extends LightningElement {
     this.tabs[tabIndex].isPending = false;
     this.tabs[tabIndex].isLoading = true;
     this.tabs[tabIndex].isAborted = false;
+    this.tabs[tabIndex].hasError = false;
+    this.tabs[tabIndex].errorMessage = "";
     this.tabs[tabIndex].progress = 0;
     this.tabs[tabIndex].feedback = null;
     this.tabs[tabIndex].riskScore = null;
@@ -1666,9 +1690,24 @@ export default class AmlIntelligenceTabs extends LightningElement {
         return;
       }
       console.error(`Error in ${tabId}:`, error);
-      this.tabs[tabIndex].result =
-        `<div class="slds-notify slds-notify_alert slds-theme_alert-texture slds-theme_error" style="border-radius:8px;"><h2><b>Error:</b> ${error.body?.message || error.message}</h2></div>`;
-      this.tabs[tabIndex].hasContent = true;
+      this.tabs[tabIndex].hasError = true;
+      this.tabs[tabIndex].errorMessage =
+        error.body?.message || error.message || "Unknown error";
+      // A failure is not a result. hasContent must be cleared EXPLICITLY, not
+      // merely left unset: executeTabFlow's reset block does not clear it, so
+      // on a rerun it is still true from the previous successful run.
+      this.tabs[tabIndex].hasContent = false;
+      // Clearing rawResult is load-bearing -- gatherContextData reads it, so
+      // leaving it would silently save the PREVIOUS run's text under a fresh
+      // timestamp. completedAt goes for the same reason.
+      this.tabs[tabIndex].result = "";
+      this.tabs[tabIndex].rawResult = "";
+      this.tabs[tabIndex].sections = [];
+      this.tabs[tabIndex].completedAt = null;
+      // Drop it from the reviewed set too, or the review counter keeps the tab
+      // in its numerator while hasContent removes it from the denominator.
+      delete this._reviewedTabs[tabId];
+      this._reviewedTabs = { ...this._reviewedTabs };
     } finally {
       // Guard expressed as a wrapper rather than an early `return`: a return
       // inside finally overrides any in-flight exception or return from
@@ -1822,6 +1861,8 @@ export default class AmlIntelligenceTabs extends LightningElement {
         this.tabs[idx].result = "";
         this.tabs[idx].sections = [];
         this.tabs[idx].hasContent = false;
+        this.tabs[idx].hasError = false;
+        this.tabs[idx].errorMessage = "";
         this.tabs[idx].isIdle = true;
         this.tabs[idx].riskScore = null;
         this.tabs[idx].riskColorStyle = "";
@@ -1837,6 +1878,12 @@ export default class AmlIntelligenceTabs extends LightningElement {
   }
 
   _hydrateFromRecord(record) {
+    // Called directly from connectedCallback as well as via
+    // handleAnalyzerSelect, so it must clear failure state itself.
+    this.tabs.forEach((_, idx) => {
+      this.tabs[idx].hasError = false;
+      this.tabs[idx].errorMessage = "";
+    });
     // Map tab IDs to record field API names
     // Uses the @api field mapping properties if set, otherwise falls back to defaults
     const fieldMap = {

@@ -1616,6 +1616,45 @@
                     </template>
 
                     <!-- LOADED CONTENT PAYLOAD -->
+                    <template lwc:if={tab.hasError}>
+                      <div
+                        class="aml-empty-state aml-empty-state_error slds-box slds-text-align_center slds-var-p-around_large fade-in"
+                        role="alert"
+                      >
+                        <div
+                          class="aml-empty-state__icon slds-var-m-bottom_medium"
+                        >
+                          <lightning-icon
+                            icon-name="utility:error"
+                            variant="error"
+                            size="small"
+                          ></lightning-icon>
+                        </div>
+                        <h2
+                          class="slds-text-heading_small slds-text-title_bold slds-var-m-bottom_x-small"
+                        >
+                          {tab.label} could not be generated
+                        </h2>
+                        <p
+                          class="aml-empty-state__desc slds-var-m-bottom_x-small"
+                        >
+                          {tab.errorMessage}
+                        </p>
+                        <p
+                          class="aml-empty-state__desc slds-text-color_weak slds-var-m-bottom_medium"
+                        >
+                          Save and Draft Case stay locked until this section
+                          completes.
+                        </p>
+                        <lightning-button
+                          variant="brand"
+                          label="Try Again"
+                          icon-name="utility:refresh"
+                          data-id={tab.id}
+                          onclick={handleRunSingle}
+                        ></lightning-button>
+                      </div>
+                    </template>
                     <template lwc:if={tab.hasContent}>
                       <div class={tab.contentClass}>
                         <!-- Section Header & Model Validation Badge -->

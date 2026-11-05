@@ -1399,3 +1399,24 @@ button.aml-gauge-button {
 .aml-toolbar-btn-group {
   margin-right: 0.25rem;
 }
+
+/* Failed section: variant of the shared empty-state block. */
+.aml-empty-state_error {
+  background: var(--bg-surface);
+  border-color: var(--danger-red);
+}
+
+.aml-empty-state_error .aml-empty-state__icon {
+  border-style: solid;
+  border-color: var(--danger-red);
+}
+
+/* Tab bar: a failed tab must not read as idle. */
+.custom-tab.tab-error {
+  color: var(--danger-red);
+  background: var(--bg-surface);
+}
+
+.aml-dep-dot.aml-dep-error {
+  background: var(--danger-red);
+}
