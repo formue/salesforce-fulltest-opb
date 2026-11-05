@@ -44,6 +44,79 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
+// ---------------------------------------------------------------------------
+// Fake-timer helpers
+//
+// Two mechanical traps make naive fake-timer use fail here:
+//
+//  1. executeTabFlow opens its try with `await new Promise(r =>
+//     setTimeout(r, 50))` BEFORE the Apex call. Advancing timers without also
+//     draining microtasks parks the method there forever and the Apex mock is
+//     never invoked.
+//  2. jest.runAllTimers() throws "Aborting after running 100000 timers",
+//     because the 300ms progress setInterval is never cleared while a tab is
+//     loading. Always advance by a bounded amount instead.
+// ---------------------------------------------------------------------------
+
+/** Advance fake timers and drain microtasks in interleaved steps. */
+async function tick(ms, steps = 10) {
+  for (let i = 0; i < steps; i++) {
+    jest.advanceTimersByTime(Math.ceil(ms / steps));
+    // eslint-disable-next-line no-await-in-loop
+    await flush();
+  }
+}
+
+/** Opt a describe block into fake timers. Call at the top of the block. */
+function useFakeTimers() {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+}
+
+/**
+ * Mount and click Run All. Returns the element with every tab mid-flight;
+ * the caller advances with tick() to drive tabs to completion.
+ * Requires fake timers (call useFakeTimers() in the enclosing describe).
+ */
+async function startRun(props = ALL_PROMPTS) {
+  const el = await mount(props);
+  qa(el, "lightning-button")
+    .find((b) => b.label === "Run All")
+    .click();
+  await flush();
+  return el;
+}
+
+describe("fake-timer harness (slice 0)", () => {
+  useFakeTimers();
+
+  it("reaches the Apex call past the 50ms park", async () => {
+    generateAMLSection.mockResolvedValue("RESULT");
+    await startRun();
+    expect(generateAMLSection).not.toHaveBeenCalled(); // still parked
+
+    await tick(200);
+    expect(generateAMLSection).toHaveBeenCalledTimes(5);
+  });
+
+  it("drives a run through to rendered content", async () => {
+    generateAMLSection.mockResolvedValue("**Heading**\nBody text.");
+    const el = await startRun();
+    await tick(3000);
+
+    const values = qa(el, "lightning-formatted-rich-text").map((n) => n.value);
+    expect(values.some((v) => v && v.includes("Body text."))).toBe(true);
+  });
+
+  it("exposes the Stop button on the active tab while loading", async () => {
+    generateAMLSection.mockResolvedValue("RESULT");
+    const el = await startRun();
+    const stop = qa(el, "lightning-button").find((b) => b.label === "Stop");
+    expect(stop).toBeDefined();
+    expect(stop.dataset.id).toBe("core");
+  });
+});
+
 describe("tab collection", () => {
   it("renders one tab per configured prompt", async () => {
     const el = await mount();
