@@ -412,12 +412,17 @@ describe("batch progress bar (slice 1)", () => {
     expect(title).not.toContain("Agentforce Batch Processing");
   });
 
-  it("announces progress to assistive tech", async () => {
+  // The live region deliberately carries only the section count, not the
+  // elapsed seconds: a polite region holding a per-second counter would
+  // re-announce the whole bar every second for the length of the run.
+  it("announces section progress without re-announcing every second", async () => {
     generateAMLSection.mockResolvedValue("RESULT");
     const el = await startRun();
-    expect(q(el, ".overall-progress-container").getAttribute("aria-live")).toBe(
-      "polite"
-    );
+
+    const live = q(el, '[aria-live="polite"].slds-assistive-text');
+    expect(live).not.toBeNull();
+    expect(live.textContent).toContain("of 5 sections complete");
+    expect(live.textContent).not.toMatch(/\d+s/);
   });
 });
 
@@ -657,15 +662,19 @@ describe("failed sections (slice 4)", () => {
 describe("wait feedback and a11y (slices 3 and 5)", () => {
   useFakeTimers();
 
-  it("shows elapsed seconds once the wait is worth measuring", async () => {
+  // Elapsed seconds live on the batch bar, which survives tab switches. The
+  // per-tab line carries only the escalation, so the two do not duplicate.
+  it("shows elapsed seconds on the batch bar once worth measuring", async () => {
     generateAMLSection.mockImplementation(slowApex(120000));
     const el = await startRun();
 
     await tick(1000);
-    expect(q(el, ".ai-processing-wait")).toBeNull(); // under 3s: noise
+    expect(q(el, ".progress-title").textContent).not.toMatch(/\d+s/);
+    expect(q(el, ".ai-processing-wait")).toBeNull();
 
     await tick(9000);
-    expect(q(el, ".ai-processing-wait").textContent).toContain("s elapsed");
+    expect(q(el, ".progress-title").textContent).toMatch(/\d+s/);
+    expect(q(el, ".ai-processing-wait")).toBeNull(); // no duplicate counter
   });
 
   it("warns when the call outlives the progress simulator", async () => {
@@ -721,6 +730,129 @@ describe("wait feedback and a11y (slices 3 and 5)", () => {
     expect(dots).not.toBeNull();
     expect(dots.getAttribute("aria-live")).toBe("polite");
     expect(dots.textContent).toContain("Agentforce is typing");
+  });
+});
+
+describe("review findings", () => {
+  useFakeTimers();
+
+  // BLOCKER. _cancelRequested was reset only in handleRunAll/handleRefreshAll,
+  // but the guard at the top of executeTabFlow is unconditional. After a
+  // Cancel All, every single-tab run (Generate Insight, Rerun, Try Again) hit
+  // the guard, set isIdle and returned -- so the tab silently reverted to its
+  // empty state and the click looked like it had worked.
+  it("still runs a single tab after a batch was cancelled", async () => {
+    generateAMLSection.mockImplementation(slowApex(60000));
+    const el = await startRun();
+    await tick(1000);
+
+    qa(el, "lightning-button")
+      .find((b) => b.label === "Cancel All")
+      .click();
+    await tick(80000, 60);
+
+    generateAMLSection.mockClear();
+    generateAMLSection.mockResolvedValue("RECOVERED");
+    const run = qa(el, "lightning-button").find(
+      (b) => b.label === "Generate Insight" || b.label === "Try Again"
+    );
+    expect(run).toBeDefined();
+    run.click();
+    await tick(3000);
+
+    expect(generateAMLSection).toHaveBeenCalled();
+  });
+
+  // BLOCKER. The finally logged "<label> analysis complete" on the error path
+  // too, and _gatherSavePayload serialises _auditLog into
+  // inputSessionAuditLog -- so a failure was persisted to Salesforce as a
+  // success. Same defect class rawResult had.
+  it("does not log a failed section as complete", async () => {
+    generateAMLSection.mockRejectedValue({ body: { message: "boom" } });
+    const el = await mount({ promptCoreSnapshot: "Prompt_Core" });
+    qa(el, "lightning-button")
+      .find((b) => b.label === "Generate Insight")
+      .click();
+    await tick(3000);
+
+    // The toolbar label carries a count ("Audit Log (2)").
+    qa(el, "lightning-button")
+      .find((b) => b.label.startsWith("Audit Log"))
+      .click();
+    await flush();
+
+    const entries = qa(el, ".aml-audit-entry").map((e) => e.textContent);
+    expect(entries.length).toBeGreaterThan(0);
+    expect(entries.join(" ")).not.toContain("analysis complete");
+    expect(entries.join(" ")).toContain("analysis failed");
+  });
+
+  // The stale rawResult is reachable through chat, which is NOT behind the
+  // allSectionsAnalyzed gate that locks Save and Draft Case.
+  it("never feeds a failed section's old text to the chat prompt", async () => {
+    generateAMLSection.mockResolvedValue("GOOD CORE TEXT");
+    const el = await mount({
+      promptCoreSnapshot: "Prompt_Core",
+      flowApiNameChatQA: "Chat_Flow"
+    });
+    qa(el, "lightning-button")
+      .find((b) => b.label === "Generate Insight")
+      .click();
+    await tick(3000);
+
+    generateAMLSection.mockRejectedValue({ body: { message: "boom" } });
+    qa(el, "lightning-button")
+      .find((b) => b.label === "Rerun Insight")
+      .click();
+    await tick(3000);
+
+    generateAMLSection.mockReset();
+    generateAMLSection.mockResolvedValue("ANSWER");
+    qa(el, "lightning-button")
+      .find((b) => b.label === "Chat")
+      .click();
+    await flush();
+    const input = q(el, ".chat-input-area lightning-input");
+    input.value = "what happened?";
+    input.dispatchEvent(new CustomEvent("change"));
+    await flush();
+    q(el, ".chat-input-area lightning-button-icon").click();
+    await tick(2000);
+
+    const call = generateAMLSection.mock.calls[0];
+    expect(call).toBeDefined();
+    expect(call[0].additionalInputs.inputCoreSnapshot).not.toBe(
+      "GOOD CORE TEXT"
+    );
+  });
+
+  // splitLeftTab/splitRightTab resolve through unfiltered processedTabs. A tab
+  // that is rerun and fails has result === "", so the panel rendered a heading
+  // over an empty body, with a combobox value no longer present in its own
+  // options. Filtering on hasContent retires the panel instead.
+  it("does not leave a blank split panel when a compared tab fails", async () => {
+    generateAMLSection.mockResolvedValue("GOOD");
+    const el = await startRun();
+    await tick(8000, 30);
+
+    qa(el, "lightning-button")
+      .find((b) => b.label === "Split View")
+      .click();
+    await flush();
+    expect(qa(el, ".aml-split-panel").length).toBe(2);
+
+    // The split container replaces the tab pane, so the per-tab Rerun button
+    // is not rendered; Run All stays in the header.
+    generateAMLSection.mockRejectedValue({ body: { message: "boom" } });
+    qa(el, "lightning-button")
+      .find((b) => b.label === "Run All")
+      .click();
+    await tick(8000, 30);
+
+    // Every rendered split body must have content; none may be an empty shell.
+    qa(el, ".aml-split-panel lightning-formatted-rich-text").forEach((n) => {
+      expect(typeof n.value === "string" && n.value.length > 0).toBe(true);
+    });
   });
 });
 

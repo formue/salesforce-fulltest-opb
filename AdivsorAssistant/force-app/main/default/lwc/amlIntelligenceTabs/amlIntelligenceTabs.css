@@ -1438,3 +1438,26 @@ button.aml-gauge-button {
 .icon-pending {
   opacity: 0.6;
 }
+
+/* The header row gained a third child (Cancel All), which pushed the
+   percentage to the centre of the space-between row. Pin the label as the
+   flexible element and keep the rest to their content width. */
+.progress-header {
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.progress-header .progress-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.progress-header .progress-percent {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+/* processedTabs appends this alongside .tab-error; it had no rule. */
+.icon-error {
+  opacity: 1;
+}

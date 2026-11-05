@@ -1196,14 +1196,15 @@
         <template lwc:if={showOverallProgress}>
           <div
             class="overall-progress-container slds-var-m-bottom_medium fade-in"
-            role="status"
-            aria-live="polite"
           >
             <div class="progress-header">
               <span
                 class="progress-title slds-text-title_bold"
                 style="color: var(--brand-dark)"
                 >{batchStatusLabel}</span
+              >
+              <span class="slds-assistive-text" role="status" aria-live="polite"
+                >{batchAnnouncement}</span
               >
               <span class="progress-percent slds-text-title_bold"
                 >{displayOverallProgress}%</span
@@ -1550,11 +1551,7 @@
                                 {tab.proStatusText}
                               </p>
                               <template lwc:if={tab.waitLabel}>
-                                <p
-                                  class="ai-processing-wait"
-                                  role="status"
-                                  aria-live="polite"
-                                >
+                                <p class="ai-processing-wait" role="status">
                                   {tab.waitLabel}
                                 </p>
                               </template>

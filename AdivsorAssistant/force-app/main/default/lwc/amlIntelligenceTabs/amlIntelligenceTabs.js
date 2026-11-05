@@ -250,7 +250,10 @@ export default class AmlIntelligenceTabs extends LightningElement {
         showAuditTrail: false,
         isAborted: false,
         hasError: false,
-        errorMessage: ""
+        errorMessage: "",
+        startedAt: 0,
+        elapsedSeconds: -1,
+        waitLabel: ""
       },
       {
         id: "activity",
@@ -282,7 +285,10 @@ export default class AmlIntelligenceTabs extends LightningElement {
         showAuditTrail: false,
         isAborted: false,
         hasError: false,
-        errorMessage: ""
+        errorMessage: "",
+        startedAt: 0,
+        elapsedSeconds: -1,
+        waitLabel: ""
       },
       {
         id: "financials",
@@ -314,7 +320,10 @@ export default class AmlIntelligenceTabs extends LightningElement {
         showAuditTrail: false,
         isAborted: false,
         hasError: false,
-        errorMessage: ""
+        errorMessage: "",
+        startedAt: 0,
+        elapsedSeconds: -1,
+        waitLabel: ""
       },
       {
         id: "transactions",
@@ -346,7 +355,10 @@ export default class AmlIntelligenceTabs extends LightningElement {
         showAuditTrail: false,
         isAborted: false,
         hasError: false,
-        errorMessage: ""
+        errorMessage: "",
+        startedAt: 0,
+        elapsedSeconds: -1,
+        waitLabel: ""
       },
       {
         id: "risk",
@@ -382,7 +394,10 @@ export default class AmlIntelligenceTabs extends LightningElement {
         showAuditTrail: false,
         isAborted: false,
         hasError: false,
-        errorMessage: ""
+        errorMessage: "",
+        startedAt: 0,
+        elapsedSeconds: -1,
+        waitLabel: ""
       }
     ].filter((tab) => tab.flowApiName);
 
@@ -489,12 +504,26 @@ export default class AmlIntelligenceTabs extends LightningElement {
    * section only in serial mode -- in the default parallel mode several tabs
    * run at once, so naming one of them would be arbitrary.
    */
+  /**
+   * Screen-reader text for the bar. Deliberately excludes the elapsed seconds:
+   * a polite live region carrying a per-second counter re-announces the whole
+   * bar every second for the length of the run.
+   */
+  get batchAnnouncement() {
+    if (this.isCancelling) return "Cancelling";
+    const total = this.tabs.length;
+    const done = this.tabs.filter((t) => t.hasContent || t.hasError).length;
+    return `${done} of ${total} sections complete`;
+  }
+
   get batchStatusLabel() {
     if (this.isCancelling) {
       return "Cancelling \u00b7 finishing the current request...";
     }
     const total = this.tabs.length;
-    const done = this.tabs.filter((t) => t.hasContent).length;
+    // Counts settled sections, matching updateOverallProgress, so the label
+    // cannot read "4 of 5 complete" beside "100%".
+    const done = this.tabs.filter((t) => t.hasContent || t.hasError).length;
     const running = this.tabs.filter((t) => t.isLoading);
     const elapsed = this._runElapsedLabel
       ? ` \u00b7 ${this._runElapsedLabel}`
@@ -634,10 +663,17 @@ export default class AmlIntelligenceTabs extends LightningElement {
       }));
   }
   get splitLeftTab() {
-    return this.processedTabs.find((t) => t.id === this._splitLeftTabId);
+    // Only a tab with content is comparable. Without the filter a tab that is
+    // rerun and fails leaves a blank panel whose combobox value is no longer
+    // in its own options.
+    return this.processedTabs.find(
+      (t) => t.id === this._splitLeftTabId && t.hasContent
+    );
   }
   get splitRightTab() {
-    return this.processedTabs.find((t) => t.id === this._splitRightTabId);
+    return this.processedTabs.find(
+      (t) => t.id === this._splitRightTabId && t.hasContent
+    );
   }
   get canSplitView() {
     return this.tabs.filter((t) => t.hasContent).length >= 2;
@@ -1260,12 +1296,13 @@ export default class AmlIntelligenceTabs extends LightningElement {
     const secs = Math.floor((Date.now() - tab.startedAt) / 1000);
     if (secs === tab.elapsedSeconds) return;
     this.tabs[tabIndex].elapsedSeconds = secs;
+    // Only the escalation lives here. The running seconds count belongs to the
+    // batch bar, which stays visible across tab switches; duplicating it in
+    // the skeleton was clutter.
     this.tabs[tabIndex].waitLabel =
       secs >= 45
         ? `${secs}s \u2014 this is taking longer than usual. Complex profiles can take a few minutes.`
-        : secs >= 3
-          ? `${secs}s elapsed`
-          : "";
+        : "";
   }
 
   _updateRunElapsed() {
@@ -1317,6 +1354,9 @@ export default class AmlIntelligenceTabs extends LightningElement {
       this.tabs[idx].isAborted = false;
       this.tabs[idx].hasError = false;
       this.tabs[idx].errorMessage = "";
+      this.tabs[idx].startedAt = 0;
+      this.tabs[idx].elapsedSeconds = -1;
+      this.tabs[idx].waitLabel = "";
       if (this.tabs[idx].progressInterval) {
         clearInterval(this.tabs[idx].progressInterval);
       }
@@ -1340,6 +1380,8 @@ export default class AmlIntelligenceTabs extends LightningElement {
     this._reviewedTabs = {};
     Object.values(this._reviewTimers).forEach((t) => clearTimeout(t));
     this._reviewTimers = {};
+    this._cancelRequested = false;
+    this._runStartedAt = 0;
     clearTimeout(this._hideBarTimeout);
     this.showOverallProgress = false;
     this.overallProgress = 0;
@@ -1433,6 +1475,7 @@ export default class AmlIntelligenceTabs extends LightningElement {
         }
       });
       this.isQueueRunning = false;
+      this._runStartedAt = 0;
       this.updateOverallProgress();
       clearTimeout(this._hideBarTimeout);
       this._hideBarTimeout = setTimeout(() => {
@@ -1453,7 +1496,9 @@ export default class AmlIntelligenceTabs extends LightningElement {
         const phase1Promises = pendingIndependent.map((tabId) =>
           this.executeTabFlow(tabId)
         );
-        await Promise.all(phase1Promises);
+        // executeTabFlow swallows its own errors, but if the catch itself
+        // threw, an unhandled rejection here would retire the bar mid-run.
+        await Promise.all(phase1Promises).catch(() => {});
       } else {
         // Execute sequentially (Slower but stable)
         for (const tabId of pendingIndependent) {
@@ -1512,7 +1557,10 @@ export default class AmlIntelligenceTabs extends LightningElement {
     // A per-tab flag is not enough: in serial mode the queue iterates an id
     // list captured up front, and the reset block below would clear
     // isAborted, so a not-yet-started tab would run anyway after a cancel.
-    if (this._cancelRequested) {
+    // Scoped to the running batch. An unconditional guard would also swallow
+    // every later single-tab run (Generate Insight / Rerun / Try Again),
+    // silently reverting the tab to its empty state.
+    if (this._cancelRequested && this.isQueueRunning) {
       this.tabs[tabIndex].isPending = false;
       this.tabs[tabIndex].isIdle = !this.tabs[tabIndex].hasContent;
       this.tabs[tabIndex].progress = 0;
@@ -1714,7 +1762,7 @@ export default class AmlIntelligenceTabs extends LightningElement {
       console.error(`Error in ${tabId}:`, error);
       this.tabs[tabIndex].hasError = true;
       this.tabs[tabIndex].errorMessage =
-        error.body?.message || error.message || "Unknown error";
+        error?.body?.message || error?.message || "Unknown error";
       // A failure is not a result. hasContent must be cleared EXPLICITLY, not
       // merely left unset: executeTabFlow's reset block does not clear it, so
       // on a rerun it is still true from the previous successful run.
@@ -1740,11 +1788,22 @@ export default class AmlIntelligenceTabs extends LightningElement {
         this.tabs[tabIndex].progress = 100;
         this.tabs[tabIndex].isLoading = false;
         this.updateOverallProgress();
-        this._logAction(
-          "complete",
-          `${this.tabs[tabIndex].label} analysis complete`,
-          tabId
-        );
+        // The audit log is serialised into inputSessionAuditLog and saved to
+        // Salesforce, so a failure logged as "complete" would persist the same
+        // lie that rawResult used to.
+        if (this.tabs[tabIndex].hasError) {
+          this._logAction(
+            "error",
+            `${this.tabs[tabIndex].label} analysis failed: ${this.tabs[tabIndex].errorMessage}`,
+            tabId
+          );
+        } else {
+          this._logAction(
+            "complete",
+            `${this.tabs[tabIndex].label} analysis complete`,
+            tabId
+          );
+        }
         // Start review timer for the active tab
         if (this.activeTabValue === tabId) {
           this._startReviewTimer(tabId);
