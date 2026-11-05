@@ -458,9 +458,6 @@
 .w-90 {
   width: 90%;
 }
-.w-85 {
-  width: 85%;
-}
 .w-80 {
   width: 80%;
 }
@@ -469,9 +466,6 @@
 }
 .w-40 {
   width: 40%;
-}
-.w-30 {
-  width: 30%;
 }
 
 @keyframes pulse-opacity {
@@ -1338,6 +1332,7 @@ button.aml-gauge-button {
    26. REDUCED MOTION — honour user OS preference
    ========================================== */
 @media (prefers-reduced-motion: reduce) {
+  :host,
   :host *,
   :host *::before,
   :host *::after {
@@ -1419,4 +1414,27 @@ button.aml-gauge-button {
 
 .aml-dep-dot.aml-dep-error {
   background: var(--danger-red);
+}
+
+/* Status text inside the loading skeleton. The class was used in three places
+   but had no rule at all, so the one line of real information during a wait
+   rendered as unstyled body text. */
+.ai-processing-text {
+  font-size: 0.85rem;
+  color: var(--text-main);
+}
+
+.ai-processing-wait {
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* Queued tabs were only opacity 0.6, near-identical to an idle tab. */
+.custom-tab.tab-pending {
+  border: 1px dashed var(--border-color);
+}
+
+.icon-pending {
+  opacity: 0.6;
 }

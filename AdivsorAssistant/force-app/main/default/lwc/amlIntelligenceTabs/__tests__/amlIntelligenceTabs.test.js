@@ -654,6 +654,76 @@ describe("failed sections (slice 4)", () => {
   });
 });
 
+describe("wait feedback and a11y (slices 3 and 5)", () => {
+  useFakeTimers();
+
+  it("shows elapsed seconds once the wait is worth measuring", async () => {
+    generateAMLSection.mockImplementation(slowApex(120000));
+    const el = await startRun();
+
+    await tick(1000);
+    expect(q(el, ".ai-processing-wait")).toBeNull(); // under 3s: noise
+
+    await tick(9000);
+    expect(q(el, ".ai-processing-wait").textContent).toContain("s elapsed");
+  });
+
+  it("warns when the call outlives the progress simulator", async () => {
+    generateAMLSection.mockImplementation(slowApex(120000));
+    const el = await startRun();
+    await tick(50000, 60);
+
+    expect(q(el, ".ai-processing-wait").textContent).toContain(
+      "longer than usual"
+    );
+  });
+
+  it("keeps the progress simulator capped below 100 while waiting", async () => {
+    generateAMLSection.mockImplementation(slowApex(120000));
+    const el = await startRun();
+    await tick(60000, 60);
+
+    const pct = Number(q(el, ".progress-percent").textContent.replace("%", ""));
+    expect(pct).toBeGreaterThan(0);
+    expect(pct).toBeLessThan(100);
+  });
+
+  it("gives the status line a style rule instead of inline font sizes", async () => {
+    generateAMLSection.mockImplementation(slowApex(120000));
+    const el = await startRun();
+
+    const texts = qa(el, ".ai-processing-text");
+    expect(texts.length).toBeGreaterThan(0);
+    texts.forEach((n) => {
+      expect(n.getAttribute("style") || "").not.toContain("font-size");
+    });
+  });
+
+  it("announces the chat typing indicator to screen readers", async () => {
+    const el = await mount({ ...ALL_PROMPTS, flowApiNameChatQA: "Chat_Flow" });
+    qa(el, "lightning-button")
+      .find((b) => b.label === "Chat")
+      .click();
+    await flush();
+
+    const input = q(el, ".chat-input-area lightning-input");
+    expect(input).not.toBeNull();
+    // handleChatInputChange reads event.target.value, not event.detail.
+    input.value = "hello";
+    input.dispatchEvent(new CustomEvent("change"));
+    await flush();
+
+    generateAMLSection.mockImplementation(slowApex(60000));
+    q(el, ".chat-input-area lightning-button-icon").click();
+    await flush();
+
+    const dots = q(el, ".typing-indicator");
+    expect(dots).not.toBeNull();
+    expect(dots.getAttribute("aria-live")).toBe("polite");
+    expect(dots.textContent).toContain("Agentforce is typing");
+  });
+});
+
 describe("saved-record hydration", () => {
   const SAVED = {
     Id: "a0X000000000001AAA",

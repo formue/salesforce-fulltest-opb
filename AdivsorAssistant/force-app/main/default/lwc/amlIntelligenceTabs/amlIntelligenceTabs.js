@@ -475,11 +475,7 @@ export default class AmlIntelligenceTabs extends LightningElement {
         hasTimestamp: !!tab.completedAt,
         timestampLabel: tab.completedAt ? `Generated: ${tab.completedAt}` : "",
         // Review tracking
-        isReviewed: !!this._reviewedTabs[tab.id],
-        reviewClass:
-          tab.hasContent && !this._reviewedTabs[tab.id]
-            ? "aml-tab-unreviewed"
-            : ""
+        isReviewed: !!this._reviewedTabs[tab.id]
       };
     });
   }
@@ -1252,6 +1248,26 @@ export default class AmlIntelligenceTabs extends LightningElement {
    * "no new ones". Writes only when the whole-second value changes, so this
    * is ~1 reactive update per second rather than 3.3.
    */
+  /**
+   * Per-tab wait text. Like _updateRunElapsed this rides the existing 300ms
+   * progress interval rather than adding a timer. The simulator caps at
+   * 78% (80% in Pro) after ~30s and then sits there; without this the user
+   * cannot tell a slow call from a hung one.
+   */
+  _updateTabWaitLabel(tabIndex) {
+    const tab = this.tabs[tabIndex];
+    if (!tab || !tab.startedAt) return;
+    const secs = Math.floor((Date.now() - tab.startedAt) / 1000);
+    if (secs === tab.elapsedSeconds) return;
+    this.tabs[tabIndex].elapsedSeconds = secs;
+    this.tabs[tabIndex].waitLabel =
+      secs >= 45
+        ? `${secs}s \u2014 this is taking longer than usual. Complex profiles can take a few minutes.`
+        : secs >= 3
+          ? `${secs}s elapsed`
+          : "";
+  }
+
   _updateRunElapsed() {
     if (!this._runStartedAt) return;
     const secs = Math.floor((Date.now() - this._runStartedAt) / 1000);
@@ -1539,6 +1555,9 @@ export default class AmlIntelligenceTabs extends LightningElement {
     // Phase 3 (80→100%): Handled in finally block — "response received"
     const maxWait = runCount > 1 ? 80 : 78;
     this.tabs[tabIndex].progress = 5;
+    this.tabs[tabIndex].startedAt = Date.now();
+    this.tabs[tabIndex].elapsedSeconds = -1;
+    this.tabs[tabIndex].waitLabel = "";
     this.updateOverallProgress();
 
     // Phase 1: ramp to 30% quickly, then Phase 2: slow tick
@@ -1560,6 +1579,7 @@ export default class AmlIntelligenceTabs extends LightningElement {
         this.tabs[tabIndex].progress = Math.min(maxWait, current + increment);
       }
       this._updateRunElapsed();
+      this._updateTabWaitLabel(tabIndex);
       this.updateOverallProgress();
     }, 300);
 
@@ -1608,6 +1628,8 @@ export default class AmlIntelligenceTabs extends LightningElement {
             );
           }
           rawDrafts = await Promise.all(promises);
+          this.tabs[tabIndex].proStatusText =
+            `Synthesizing ${runCount} models for consensus...`;
           if (this.tabs[tabIndex].isAborted) throw new Error("ABORTED");
         } else {
           for (let i = 0; i < runCount; i++) {

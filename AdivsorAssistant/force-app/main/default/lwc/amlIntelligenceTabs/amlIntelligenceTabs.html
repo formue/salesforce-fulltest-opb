@@ -86,8 +86,13 @@
             </template>
             <!-- Dynamic Loading Indicator (Bouncing Dots) -->
             <template lwc:if={isChatLoading}>
-              <div class="chat-bubble-bot typing-indicator">
+              <div
+                class="chat-bubble-bot typing-indicator"
+                role="status"
+                aria-live="polite"
+              >
                 <span></span><span></span><span></span>
+                <span class="slds-assistive-text">Agentforce is typing</span>
               </div>
             </template>
           </div>
@@ -1540,10 +1545,19 @@
                             >
                               <p
                                 class="ai-processing-text"
-                                style="margin-bottom: 0; font-size: 0.85rem"
+                                style="margin-bottom: 0"
                               >
                                 {tab.proStatusText}
                               </p>
+                              <template lwc:if={tab.waitLabel}>
+                                <p
+                                  class="ai-processing-wait"
+                                  role="status"
+                                  aria-live="polite"
+                                >
+                                  {tab.waitLabel}
+                                </p>
+                              </template>
                               <div
                                 class="slds-grid slds-grid_vertical-align-center"
                               >
@@ -2383,18 +2397,9 @@
                   size="medium"
                 ></lightning-icon>
               </div>
-              <p class="ai-processing-text" style="font-size: 0.85rem">
+              <p class="ai-processing-text">
                 Agentforce is drafting the case details...
               </p>
-              <div
-                class="slds-is-relative slds-var-m-top_medium"
-                style="height: 2rem"
-              >
-                <lightning-spinner
-                  size="small"
-                  alternative-text="Agentforce is drafting the case details"
-                ></lightning-spinner>
-              </div>
             </div>
           </template>
           <template lwc:else>
@@ -2480,9 +2485,7 @@
                   size="medium"
                 ></lightning-icon>
               </div>
-              <p class="ai-processing-text" style="font-size: 0.85rem">
-                Saving analysis to Salesforce...
-              </p>
+              <p class="ai-processing-text">Saving analysis to Salesforce...</p>
             </div>
           </template>
           <template lwc:else>
