@@ -67,6 +67,19 @@ async function tick(ms, steps = 10) {
   }
 }
 
+/**
+ * An Apex mock that resolves after `ms` of fake time, standing in for a real
+ * Agentforce callout. setTimeout here is test scaffolding, not component code;
+ * the LWC rule that forbids it does not apply to a jest mock.
+ */
+function slowApex(ms, value = "RESULT") {
+  return () =>
+    new Promise((resolve) =>
+      // eslint-disable-next-line @lwc/lwc/no-async-operation
+      setTimeout(() => resolve(value), ms)
+    );
+}
+
 /** Opt a describe block into fake timers. Call at the top of the block. */
 function useFakeTimers() {
   beforeEach(() => jest.useFakeTimers());
@@ -405,6 +418,87 @@ describe("batch progress bar (slice 1)", () => {
     expect(q(el, ".overall-progress-container").getAttribute("aria-live")).toBe(
       "polite"
     );
+  });
+});
+
+describe("cancel (slice 2)", () => {
+  useFakeTimers();
+
+  const cancelBtn = (el) =>
+    qa(el, "lightning-button").find((b) => b.label === "Cancel All");
+  const runBtn = (el) =>
+    qa(el, "lightning-button").find((b) => b.label === "Run All");
+
+  it("offers no Cancel All until a batch is running", async () => {
+    const el = await mount();
+    expect(cancelBtn(el)).toBeUndefined();
+  });
+
+  it("offers Cancel All while a batch is running", async () => {
+    generateAMLSection.mockImplementation(slowApex(20000));
+    const el = await startRun();
+    expect(cancelBtn(el)).toBeDefined();
+  });
+
+  it("disables Run All while a batch is running, re-enables after", async () => {
+    generateAMLSection.mockImplementation(slowApex(20000));
+    const el = await startRun();
+    expect(runBtn(el).disabled).toBe(true);
+
+    // Phase 1 (4 tabs in parallel, 20s) then phase 2 (risk, 20s), plus the
+    // 1.5s retire delay.
+    await tick(60000, 60);
+    expect(runBtn(el).disabled).toBe(false);
+  });
+
+  it("keeps the bar up but retitled while cancelling, then retires it", async () => {
+    generateAMLSection.mockImplementation(slowApex(20000));
+    const el = await startRun();
+    await tick(1000);
+
+    cancelBtn(el).click();
+    await flush();
+
+    // The callout is still in flight: the bar must stay reachable, not vanish
+    // and leave a dead toolbar.
+    expect(q(el, ".overall-progress-container")).not.toBeNull();
+    expect(q(el, ".progress-title").textContent).toContain("Cancelling");
+    expect(cancelBtn(el).disabled).toBe(true);
+
+    await tick(30000, 40);
+    expect(q(el, ".overall-progress-container")).toBeNull();
+  });
+
+  // In serial mode the queue iterates an id list captured up front, and
+  // executeTabFlow resets isAborted at its top -- so without the
+  // _cancelRequested flag a cancelled queue would keep dispatching.
+  it("stops dispatching further tabs in serial mode", async () => {
+    generateAMLSection.mockImplementation(slowApex(5000));
+    const el = await mount();
+    // The batch execution-mode toggle lives in the Settings modal. Two
+    // controls carry data-mode="serial"; the batch one comes first, the Pro
+    // execution-mode one second.
+    q(el, 'lightning-button-icon[title="Model Settings"]').click();
+    await flush();
+    qa(el, '[data-mode="serial"]')[0].click();
+    await flush();
+    q(el, 'lightning-button-icon[title="Model Settings"]').click();
+    await flush();
+
+    runBtn(el).click();
+    await flush();
+    await tick(6000);
+
+    const callsBeforeCancel = generateAMLSection.mock.calls.length;
+    cancelBtn(el).click();
+    await flush();
+    await tick(40000, 50);
+
+    // At most the one already in flight may complete after the cancel.
+    expect(generateAMLSection.mock.calls.length).toBeLessThanOrEqual(
+      callsBeforeCancel + 1
+    );
+    expect(generateAMLSection.mock.calls.length).toBeLessThan(5);
   });
 });
 

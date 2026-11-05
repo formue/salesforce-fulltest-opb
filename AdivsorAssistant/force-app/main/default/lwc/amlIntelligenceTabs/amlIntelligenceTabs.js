@@ -72,6 +72,7 @@ export default class AmlIntelligenceTabs extends LightningElement {
 
   // Batch Execution (Run All) State
   isQueueRunning = false;
+  @track _cancelRequested = false;
   _hideBarTimeout = null;
   _runStartedAt = 0;
   @track _runElapsedLabel = "";
@@ -480,6 +481,9 @@ export default class AmlIntelligenceTabs extends LightningElement {
    * run at once, so naming one of them would be arbitrary.
    */
   get batchStatusLabel() {
+    if (this.isCancelling) {
+      return "Cancelling \u00b7 finishing the current request...";
+    }
     const total = this.tabs.length;
     const done = this.tabs.filter((t) => t.hasContent).length;
     const running = this.tabs.filter((t) => t.isLoading);
@@ -1180,12 +1184,44 @@ export default class AmlIntelligenceTabs extends LightningElement {
       this.tabs[tabIndex].isAborted = true; // Signals the executeTabFlow to halt at the next await boundary
       this.dispatchEvent(
         new ShowToastEvent({
-          title: "Aborting...",
-          message: "Execution halted. Resetting tab state.",
+          title: "Cancelling",
+          // The Apex promise is not cancellable; the flag is only read at the
+          // next await boundary. Saying "halted" would claim something false.
+          message: "Finishing the current request, then stopping.",
           variant: "warning"
         })
       );
     }
+  }
+
+  /**
+   * Cancels the whole batch. Reachable from the progress bar, unlike the
+   * per-tab Stop which only renders inside the active tab's skeleton.
+   */
+  handleAbortAll() {
+    if (!this.isQueueRunning) return;
+    this._cancelRequested = true;
+    this.tabs.forEach((t, i) => {
+      if (t.isLoading) {
+        this.tabs[i].isAborted = true;
+      } else if (t.isPending) {
+        this.tabs[i].isPending = false;
+        this.tabs[i].isIdle = !this.tabs[i].hasContent;
+        this.tabs[i].progress = 0;
+      }
+    });
+    this._logAction("abort", "Run All cancelled");
+    this.dispatchEvent(
+      new ShowToastEvent({
+        title: "Cancelling",
+        message: "Queued sections dropped. Finishing requests already sent.",
+        variant: "warning"
+      })
+    );
+  }
+
+  get isCancelling() {
+    return this._cancelRequested && this.isQueueRunning;
   }
 
   /**
@@ -1295,6 +1331,7 @@ export default class AmlIntelligenceTabs extends LightningElement {
     });
     if (!queued) return;
     this._isLoadedFromSaved = false;
+    this._cancelRequested = false;
     clearTimeout(this._hideBarTimeout);
     this.showOverallProgress = true;
     this.overallProgress = 0;
@@ -1322,6 +1359,7 @@ export default class AmlIntelligenceTabs extends LightningElement {
       }
     });
     if (!queued) return;
+    this._cancelRequested = false;
     clearTimeout(this._hideBarTimeout);
     this.showOverallProgress = true;
     this.overallProgress = 0;
@@ -1381,6 +1419,8 @@ export default class AmlIntelligenceTabs extends LightningElement {
       } else {
         // Execute sequentially (Slower but stable)
         for (const tabId of pendingIndependent) {
+          if (this._cancelRequested) break;
+          // eslint-disable-next-line no-await-in-loop
           await this.executeTabFlow(tabId);
         }
       }
@@ -1430,6 +1470,16 @@ export default class AmlIntelligenceTabs extends LightningElement {
   async executeTabFlow(tabId) {
     const tabIndex = this._getTabIndex(tabId);
     if (tabIndex === -1 || this.tabs[tabIndex].isLoading) return;
+
+    // A per-tab flag is not enough: in serial mode the queue iterates an id
+    // list captured up front, and the reset block below would clear
+    // isAborted, so a not-yet-started tab would run anyway after a cancel.
+    if (this._cancelRequested) {
+      this.tabs[tabIndex].isPending = false;
+      this.tabs[tabIndex].isIdle = !this.tabs[tabIndex].hasContent;
+      this.tabs[tabIndex].progress = 0;
+      return;
+    }
 
     // Reset Tab State for fresh generation
     this.tabs[tabIndex].isIdle = false;

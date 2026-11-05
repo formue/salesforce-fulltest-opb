@@ -239,6 +239,7 @@
             variant="brand"
             label="Run All"
             icon-name="utility:play"
+            disabled={isQueueRunning}
             onclick={handleRunAll}
           ></lightning-button>
           <lightning-button-icon
@@ -247,6 +248,7 @@
             variant="border-filled"
             alternative-text="Refresh All"
             title="Refresh All"
+            disabled={isQueueRunning}
             onclick={handleRefreshAll}
           ></lightning-button-icon>
           <lightning-button-icon
@@ -1201,6 +1203,15 @@
               <span class="progress-percent slds-text-title_bold"
                 >{displayOverallProgress}%</span
               >
+              <template lwc:if={isQueueRunning}>
+                <lightning-button
+                  class="slds-var-m-left_small"
+                  variant="destructive-text"
+                  label="Cancel All"
+                  disabled={isCancelling}
+                  onclick={handleAbortAll}
+                ></lightning-button>
+              </template>
             </div>
             <lightning-progress-bar
               value={overallProgress}
