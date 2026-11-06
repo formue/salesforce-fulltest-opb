@@ -945,3 +945,77 @@ describe("context panels", () => {
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// Slice 2: the section-header meta row. Engine, timestamp and review state
+// used to be four independently hand-styled pills (three of them carrying
+// their own linear-gradient); they are now one projection + one stylesheet.
+// ---------------------------------------------------------------------------
+describe("section meta row", () => {
+  const pillLabels = (el) =>
+    qa(el, ".aml-meta-pill").map((n) => n.textContent.trim());
+
+  describe("after a run", () => {
+    useFakeTimers();
+
+    it("shows the engine and timestamp pills for a standard run", async () => {
+      generateAMLSection.mockResolvedValue("RESULT");
+      const el = await startRun();
+      await tick(5000);
+
+      const labels = pillLabels(el);
+      expect(labels).toContain("STANDARD MODEL");
+      expect(labels.some((l) => l.startsWith("Generated:"))).toBe(true);
+    });
+
+    it("styles the pills from the stylesheet, not inline gradients", async () => {
+      generateAMLSection.mockResolvedValue("RESULT");
+      const el = await startRun();
+      await tick(5000);
+
+      const pills = qa(el, ".aml-meta-pill");
+      expect(pills.length).toBeGreaterThan(0);
+      pills.forEach((pill) => {
+        expect(pill.getAttribute("style")).toBeNull();
+      });
+      // No descendant of the meta row carries an inline style at all, which
+      // is the stronger form of "no hand-rolled gradients in here".
+      const styled = [...q(el, ".aml-meta-row").querySelectorAll("[style]")];
+      expect(styled).toHaveLength(0);
+    });
+  });
+
+  describe("hydrated from a saved record", () => {
+    const SAVED_META = {
+      Id: "a0X000000000002AAA",
+      Core_Snapshot__c: "**Identity Check**\nSubject verified.",
+      Risk_Score__c: 72
+    };
+
+    it("renders the SAVED pill in the meta row", async () => {
+      const el = await mount({ ...ALL_PROMPTS, analyzerRecord: SAVED_META });
+      expect(pillLabels(el)).toContain("LOADED FROM SAVED");
+    });
+
+    // The SAVED pill moved up out of the footer, so it must not appear twice.
+    it("does not also render a SAVED badge in the footer", async () => {
+      const el = await mount({ ...ALL_PROMPTS, analyzerRecord: SAVED_META });
+      const footer = q(el, ".modern-footer-actions");
+      expect(footer).not.toBeNull();
+      expect(footer.textContent).not.toContain("LOADED FROM SAVED");
+    });
+
+    // Guards the hydrate-reset trap: executedMode is cleared on hydrate but
+    // executedRuns is not, so a run count on this pill would be last run's.
+    it("never puts a run count on the SAVED pill", async () => {
+      const el = await mount({ ...ALL_PROMPTS, analyzerRecord: SAVED_META });
+      const saved = pillLabels(el).find((l) => l.includes("LOADED FROM SAVED"));
+      expect(saved).toBe("LOADED FROM SAVED");
+    });
+  });
+
+  it("renders no meta row before anything has run", async () => {
+    const el = await mount();
+    expect(qa(el, ".aml-meta-pill")).toHaveLength(0);
+  });
+});

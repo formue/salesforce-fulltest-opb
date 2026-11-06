@@ -1252,6 +1252,56 @@
 }
 
 /* ==========================================
+   22b. SECTION META PILLS
+   One shape for every section-header pill (engine, timestamp, review state)
+   so they read as one row instead of four hand-rolled gradients.
+   ========================================== */
+.aml-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.aml-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 50px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.aml-meta-pill__icon {
+  --sds-c-icon-color-foreground-default: currentColor;
+}
+.aml-meta-pill_pro {
+  background: #e6f4ea;
+  border-color: #c3e6cb;
+  color: var(--success-green);
+}
+.aml-meta-pill_std {
+  color: var(--text-main);
+}
+.aml-meta-pill_saved {
+  background: #eff6ff;
+  border-color: rgba(37, 99, 235, 0.2);
+  color: var(--brand-accent);
+}
+.aml-meta-pill_time {
+  background: transparent;
+  border-color: transparent;
+  font-weight: 600;
+}
+.aml-meta-pill_reviewed {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: var(--success-green);
+}
+
+/* ==========================================
    23. REVIEW PROGRESS & TAB INDICATORS
    ========================================== */
 .aml-review-progress {

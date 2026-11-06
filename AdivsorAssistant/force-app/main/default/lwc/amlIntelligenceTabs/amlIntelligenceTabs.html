@@ -1697,112 +1697,18 @@
                               </h2>
                             </div>
                           </div>
-                          <div>
-                            <template lwc:if={tab.showProBadge}>
-                              <div
-                                style="
-                                  display: inline-flex;
-                                  align-items: center;
-                                  background: linear-gradient(
-                                    90deg,
-                                    #e6f4ea,
-                                    #d1e8d5
-                                  );
-                                  color: #1a5c31;
-                                  padding: 2px 10px;
-                                  border-radius: 50px;
-                                  font-size: 0.7rem;
-                                  font-weight: 700;
-                                  border: 1px solid #c3e6cb;
-                                "
-                              >
+                          <div class="aml-meta-row">
+                            <template
+                              for:each={tab.metaBadges}
+                              for:item="badge"
+                            >
+                              <span key={badge.key} class={badge.cssClass}>
                                 <lightning-icon
-                                  icon-name="utility:verified"
+                                  icon-name={badge.icon}
                                   size="xx-small"
-                                  class="slds-var-m-right_x-small"
-                                  style="
-                                    --sds-c-icon-color-foreground-default: #1a5c31;
-                                  "
+                                  class="slds-var-m-right_xx-small aml-meta-pill__icon"
                                 ></lightning-icon>
-                                PRO VERIFIED ({tab.executedRuns}x)
-                              </div>
-                            </template>
-                            <template lwc:if={tab.showStandardBadge}>
-                              <div
-                                style="
-                                  display: inline-flex;
-                                  align-items: center;
-                                  background: var(--bg-subtle);
-                                  color: #444444;
-                                  padding: 2px 10px;
-                                  border-radius: 50px;
-                                  font-size: 0.7rem;
-                                  font-weight: 700;
-                                  border: 1px solid var(--border-color);
-                                "
-                              >
-                                <lightning-icon
-                                  icon-name="utility:bolt"
-                                  size="xx-small"
-                                  class="slds-var-m-right_x-small"
-                                  style="
-                                    --sds-c-icon-color-foreground-default: #444444;
-                                  "
-                                ></lightning-icon>
-                                STANDARD MODEL
-                              </div>
-                            </template>
-                            <!-- Timestamp -->
-                            <template lwc:if={tab.hasTimestamp}>
-                              <span
-                                style="
-                                  display: inline-flex;
-                                  align-items: center;
-                                  color: var(--text-muted);
-                                  font-size: 0.68rem;
-                                  margin-left: 8px;
-                                "
-                              >
-                                <lightning-icon
-                                  icon-name="utility:clock"
-                                  size="xx-small"
-                                  class="slds-var-m-right_xx-small"
-                                  style="
-                                    --sds-c-icon-color-foreground-default: var(
-                                      --text-muted
-                                    );
-                                  "
-                                ></lightning-icon>
-                                {tab.timestampLabel}
-                              </span>
-                            </template>
-                            <!-- Review indicator -->
-                            <template lwc:if={tab.isReviewed}>
-                              <span
-                                style="
-                                  display: inline-flex;
-                                  align-items: center;
-                                  background: #ecfdf5;
-                                  color: var(--success-green);
-                                  padding: 2px 8px;
-                                  border-radius: 50px;
-                                  font-size: 0.65rem;
-                                  font-weight: 700;
-                                  border: 1px solid #a7f3d0;
-                                  margin-left: 6px;
-                                "
-                              >
-                                <lightning-icon
-                                  icon-name="utility:check"
-                                  size="xx-small"
-                                  class="slds-var-m-right_xx-small"
-                                  style="
-                                    --sds-c-icon-color-foreground-default: var(
-                                      --success-green
-                                    );
-                                  "
-                                ></lightning-icon>
-                                REVIEWED
+                                {badge.label}
                               </span>
                             </template>
                           </div>
@@ -2095,33 +2001,7 @@
                           style="border-top: 1px solid var(--border-color)"
                         >
                           <div>
-                            <template lwc:if={tab.showSavedBadge}>
-                              <span
-                                style="
-                                  display: inline-flex;
-                                  align-items: center;
-                                  background: #eff6ff;
-                                  color: var(--brand-accent);
-                                  padding: 2px 10px;
-                                  border-radius: 50px;
-                                  font-size: 0.7rem;
-                                  font-weight: 700;
-                                  border: 1px solid rgba(37, 99, 235, 0.2);
-                                "
-                              >
-                                <lightning-icon
-                                  icon-name="utility:database"
-                                  size="xx-small"
-                                  class="slds-var-m-right_xx-small"
-                                  style="
-                                    --sds-c-icon-color-foreground-default: var(
-                                      --brand-accent
-                                    );
-                                  "
-                                ></lightning-icon>
-                                LOADED FROM SAVED
-                              </span>
-                            </template>
+                            <!-- SAVED pill lives in the section-header meta row -->
                           </div>
                           <div>
                             <!-- Audit trail toggle, copy, rerun -->

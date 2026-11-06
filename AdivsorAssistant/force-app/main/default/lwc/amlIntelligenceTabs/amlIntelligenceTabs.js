@@ -490,9 +490,62 @@ export default class AmlIntelligenceTabs extends LightningElement {
         hasTimestamp: !!tab.completedAt,
         timestampLabel: tab.completedAt ? `Generated: ${tab.completedAt}` : "",
         // Review tracking
-        isReviewed: !!this._reviewedTabs[tab.id]
+        isReviewed: !!this._reviewedTabs[tab.id],
+        // Section-header meta row. A pure projection of the flags above --
+        // deliberately not stored on the tab, because stale per-tab fields
+        // are what made failed sections report as successes before.
+        metaBadges: this._buildMetaBadges(tab)
       };
     });
+  }
+
+  /**
+   * The section-header pills: engine, timestamp, review state. One shape and
+   * one stylesheet class per pill, instead of four hand-rolled gradients.
+   * Never carries executedRuns for SAVED content -- the hydrate reset clears
+   * executedMode but not executedRuns, so the count would be last run's.
+   */
+  _buildMetaBadges(tab) {
+    const badges = [];
+    if (tab.executedMode === "PRO") {
+      badges.push({
+        key: "engine",
+        cssClass: "aml-meta-pill aml-meta-pill_pro",
+        icon: "utility:verified",
+        label: `PRO VERIFIED (${tab.executedRuns}x)`
+      });
+    } else if (tab.executedMode === "STANDARD") {
+      badges.push({
+        key: "engine",
+        cssClass: "aml-meta-pill aml-meta-pill_std",
+        icon: "utility:bolt",
+        label: "STANDARD MODEL"
+      });
+    } else if (tab.executedMode === "SAVED") {
+      badges.push({
+        key: "engine",
+        cssClass: "aml-meta-pill aml-meta-pill_saved",
+        icon: "utility:database",
+        label: "LOADED FROM SAVED"
+      });
+    }
+    if (tab.completedAt) {
+      badges.push({
+        key: "time",
+        cssClass: "aml-meta-pill aml-meta-pill_time",
+        icon: "utility:clock",
+        label: `Generated: ${tab.completedAt}`
+      });
+    }
+    if (this._reviewedTabs[tab.id]) {
+      badges.push({
+        key: "reviewed",
+        cssClass: "aml-meta-pill aml-meta-pill_reviewed",
+        icon: "utility:check",
+        label: "REVIEWED"
+      });
+    }
+    return badges;
   }
 
   get displayOverallProgress() {
