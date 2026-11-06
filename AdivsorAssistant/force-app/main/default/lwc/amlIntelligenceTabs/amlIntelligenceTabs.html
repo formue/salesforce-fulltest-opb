@@ -1714,41 +1714,17 @@
                           </div>
                         </div>
 
-                        <!-- INTERACTIVE SVG RISK GAUGE (renders whenever a score exists, including 0) -->
+                        <!-- RISK GAUGE (renders whenever a score exists, including 0) -->
                         <template lwc:if={tab.hasRiskScore}>
-                          <div
-                            class="risk-gauge-container fade-in slds-text-align_center slds-var-m-bottom_medium slds-var-p-bottom_medium interactive-gauge"
-                            title="Click to view Scorecard Criteria"
-                            style="
-                              border-bottom: 1px dashed var(--border-color);
-                              padding: 12px;
-                              border-radius: 12px;
-                              position: relative;
-                            "
-                          >
+                          <div class="aml-gauge-row fade-in interactive-gauge">
                             <button
                               type="button"
-                              class="aml-gauge-button"
+                              class="aml-gauge-button aml-gauge-trigger"
                               onclick={handleOpenRiskModal}
+                              title="Click to view Scorecard Criteria"
                               aria-label="View scorecard criteria"
-                              style="
-                                cursor: pointer;
-                                display: inline-block;
-                                background: none;
-                                border: none;
-                                padding: 0;
-                              "
                             >
-                              <div
-                                class="gauge-wrapper"
-                                style="
-                                  position: relative;
-                                  display: inline-block;
-                                  width: 100px;
-                                  height: 100px;
-                                "
-                              >
-                                <!-- SVG Ring Implementation -->
+                              <div class="gauge-wrapper">
                                 <svg viewBox="0 0 100 100">
                                   <circle
                                     cx="50"
@@ -1769,15 +1745,7 @@
                                     style={tab.gaugeStyle}
                                   ></circle>
                                 </svg>
-                                <div
-                                  class="gauge-center"
-                                  style="
-                                    position: absolute;
-                                    top: 50%;
-                                    left: 50%;
-                                    transform: translate(-50%, -50%);
-                                  "
-                                >
+                                <div class="gauge-center">
                                   <span
                                     style={tab.riskColorStyle}
                                     class="slds-text-heading_medium slds-text-title_bold"
@@ -1786,12 +1754,10 @@
                                 </div>
                               </div>
                               <h3
-                                class="slds-text-heading_small slds-var-m-top_small"
+                                class="aml-gauge-label"
                                 style={tab.riskColorStyle}
                               >
-                                <strong style="font-size: 0.85rem"
-                                  >{tab.riskLabel}</strong
-                                >
+                                <strong>{tab.riskLabel}</strong>
                                 <lightning-icon
                                   icon-name="utility:info_alt"
                                   size="xx-small"
@@ -1800,27 +1766,13 @@
                                 ></lightning-icon>
                               </h3>
                             </button>
-                            <p
-                              style="
-                                font-size: 0.68rem;
-                                color: var(--text-muted);
-                                margin-top: 4px;
-                              "
-                            >
-                              Scale: 0 = critical risk · 100 = standard
-                              validation
-                            </p>
-                            <div
-                              class="slds-var-m-top_small slds-text-align_center"
-                            >
-                              <lightning-button
-                                variant="base"
-                                label="Override AI Score"
-                                icon-name="utility:edit"
-                                data-id={tab.id}
-                                onclick={handleOpenOverrideModal}
-                              ></lightning-button>
-                            </div>
+                            <lightning-button
+                              variant="base"
+                              label="Override AI Score"
+                              icon-name="utility:edit"
+                              data-id={tab.id}
+                              onclick={handleOpenOverrideModal}
+                            ></lightning-button>
                           </div>
                         </template>
 

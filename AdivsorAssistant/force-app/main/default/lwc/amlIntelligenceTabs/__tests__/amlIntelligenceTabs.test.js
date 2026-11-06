@@ -1098,3 +1098,81 @@ describe("section expand/collapse toggle", () => {
     expect(toggle(el).label).toBe("Expand all");
   });
 });
+
+// ---------------------------------------------------------------------------
+// Slice 4: the risk gauge was a centred three-stack (dial / label / caption /
+// Override) eating ~160px before any content. It is now one horizontal row,
+// and the scale caption is gone -- the explanation modal the dial opens
+// already states the thresholds.
+// ---------------------------------------------------------------------------
+describe("risk gauge block", () => {
+  useFakeTimers();
+
+  /** Drive a run whose risk section carries a score, then select Risk. */
+  async function runWithScore(score = 72) {
+    // Only the risk tab parses [RISK_SCORE:n]; key off the flow name the
+    // component actually passes rather than inventing a parameter.
+    generateAMLSection.mockImplementation(({ flowApiName }) =>
+      Promise.resolve(
+        flowApiName === ALL_PROMPTS.promptRiskSummary
+          ? `[RISK_SCORE: ${score}]\n**Risk Drivers**\n* finding\n**Notes**\n* b`
+          : "**Out**\n* a"
+      )
+    );
+    const el = await mount();
+    qa(el, "lightning-button")
+      .find((b) => b.label === "Run All")
+      .click();
+    await flush();
+    await tick(6000);
+    qa(el, '[role="tab"]')
+      .find((t) => t.dataset.id === "risk")
+      .click();
+    await flush();
+    return el;
+  }
+
+  it("lays the gauge out as a single row", async () => {
+    const el = await runWithScore();
+    expect(q(el, ".aml-gauge-row")).not.toBeNull();
+  });
+
+  it("keeps the dial clickable and opens exactly one dialog", async () => {
+    const el = await runWithScore();
+    q(el, ".aml-gauge-trigger").click();
+    await flush();
+
+    expect(qa(el, 'section[role="dialog"]')).toHaveLength(1);
+    expect(q(el, ".slds-modal__content").textContent).toContain(
+      "Score Thresholds"
+    );
+  });
+
+  it("keeps data-id on the Override button", async () => {
+    const el = await runWithScore();
+    const override = qa(el, "lightning-button").find(
+      (b) => b.label === "Override AI Score"
+    );
+    expect(override).toBeDefined();
+    expect(override.dataset.id).toBe("risk");
+  });
+
+  // The caption duplicated the modal. It may only live in the modal now.
+  it("states the scale only inside the explanation modal", async () => {
+    const el = await runWithScore();
+    expect(q(el, ".aml-gauge-row").textContent).not.toContain("Scale:");
+
+    q(el, ".aml-gauge-trigger").click();
+    await flush();
+    expect(q(el, ".slds-modal__content").textContent).toContain(
+      "Standard Validation"
+    );
+  });
+
+  it("renders the score and its label in the row", async () => {
+    const el = await runWithScore(72);
+    const row = q(el, ".aml-gauge-row");
+    expect(row.textContent).toContain("72");
+    expect(q(el, ".aml-gauge-label")).not.toBeNull();
+  });
+});
