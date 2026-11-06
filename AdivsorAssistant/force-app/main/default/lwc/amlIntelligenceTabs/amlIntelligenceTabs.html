@@ -271,7 +271,7 @@
             <lightning-menu-divider></lightning-menu-divider>
             <lightning-menu-item
               value="new"
-              label="New Analysis"
+              label="New Analysis — clears everything"
               prefix-icon-name="utility:new"
             ></lightning-menu-item>
           </lightning-button-menu>
@@ -331,7 +331,7 @@
           </lightning-button-group>
         </template>
 
-        <!-- Review progress + Sound toggle (right side) -->
+        <!-- Review progress (right side) -->
         <div class="aml-toolbar-group" style="margin-left: auto">
           <template lwc:if={totalContentTabs}>
             <span class="aml-review-progress">
@@ -1240,9 +1240,6 @@
                           class="modern-footer-actions slds-grid slds-grid_align-spread slds-var-m-top_medium slds-var-p-top_small"
                           style="border-top: 1px solid var(--border-color)"
                         >
-                          <div>
-                            <!-- SAVED pill lives in the section-header meta row -->
-                          </div>
                           <div>
                             <!-- Audit trail toggle, copy, rerun -->
                             <template lwc:if={tab.showProBadge}>

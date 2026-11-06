@@ -467,9 +467,10 @@ export default class AmlIntelligenceTabs extends LightningElement {
         tabIndexAttr: isActive ? 0 : -1,
         isActivityTab: tab.id === "activity",
         contentClass: `modern-content-box slds-var-p-around_large ai-content-container tab-content-${tab.id}`,
+        // showProBadge still gates the audit-trail toggle and the loading
+        // skeleton's PRO pill. The STANDARD/SAVED equivalents went dead when
+        // those pills moved into metaBadges, so they are gone.
         showProBadge: tab.executedMode === "PRO",
-        showStandardBadge: tab.executedMode === "STANDARD",
-        showSavedBadge: tab.executedMode === "SAVED",
         isRiskTab: tab.id === "risk",
         hasRiskScore: tab.riskScore != null,
         noteText: this._analystNotes[tab.id] || "",

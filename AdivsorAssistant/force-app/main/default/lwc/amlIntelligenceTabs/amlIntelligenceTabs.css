@@ -111,6 +111,16 @@
   z-index: 1;
 }
 
+/* Specificity note: .wph-container > *:not(.wph-bg-pattern) above is (0,2,0)
+   and outranks a bare .wph-header (0,1,0), so position/z-index must be set
+   through an equally specific selector or sticky silently degrades to
+   relative -- which also traps the header's overflow-menu dropdown in a
+   z-index:1 stacking context underneath the toolbar. */
+.wph-container > .wph-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
 .wph-header {
   display: flex;
   justify-content: space-between;
@@ -164,12 +174,6 @@
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
-}
-.wph-subtitle {
-  font-size: 0.85rem;
-  color: var(--text-muted);
-  margin-top: 4px;
-  line-height: 1.4;
 }
 .wph-beta-badge {
   display: inline-flex;
@@ -1086,6 +1090,10 @@
   height: 20px;
   background: var(--border-color);
   margin: 0 6px;
+}
+
+.aml-section-toggle-all {
+  margin-bottom: 12px;
 }
 
 /* ==========================================

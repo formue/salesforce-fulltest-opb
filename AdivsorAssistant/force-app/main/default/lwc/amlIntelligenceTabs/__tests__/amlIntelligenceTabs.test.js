@@ -1106,12 +1106,26 @@ describe("section expand/collapse toggle", () => {
   // The label must follow the real collapse state, so collapsing a single
   // accordion by hand cannot leave the toggle claiming "Collapse all" for a
   // tab that is already fully collapsed.
-  it("tracks a single accordion collapsed by hand", async () => {
+  it("still offers Collapse all while only one section is collapsed", async () => {
     const el = await runWithSections();
     const headers = qa(el, ".aml-section-header");
-    expect(headers.length).toBeGreaterThan(1);
+    const total = headers.length;
+    expect(total).toBeGreaterThan(1);
 
-    headers.forEach((h) => h.click());
+    headers[0].click();
+    await flush();
+
+    expect(qa(el, ".aml-section-body")).toHaveLength(total - 1);
+    expect(toggle(el).label).toBe("Collapse all");
+
+    toggle(el).click();
+    await flush();
+    expect(qa(el, ".aml-section-body")).toHaveLength(0);
+  });
+
+  it("flips to Expand all once every accordion is closed by hand", async () => {
+    const el = await runWithSections();
+    qa(el, ".aml-section-header").forEach((h) => h.click());
     await flush();
 
     expect(qa(el, ".aml-section-body")).toHaveLength(0);
@@ -1255,14 +1269,30 @@ describe("header overflow menu", () => {
     expect(qa(el, ".slds-modal")).toHaveLength(1);
   });
 
-  it("starts a new analysis from the menu", async () => {
-    const el = await mount();
-    q(el, "lightning-button-menu").dispatchEvent(
-      new CustomEvent("select", { detail: { value: "new" } })
-    );
-    await flush();
-    // New clears everything, so every tab is back to its empty state.
-    expect(qa(el, ".aml-empty-state").length).toBeGreaterThan(0);
+  // Must run something FIRST: at default mount every tab is already idle, so
+  // asserting on .aml-empty-state alone passes whether or not the menu ever
+  // reaches handleNewAnalysis.
+  describe("new analysis", () => {
+    useFakeTimers();
+
+    it("clears generated content from the menu", async () => {
+      generateAMLSection.mockResolvedValue("**A**\n* x\n**B**\n* y");
+      const el = await startRun();
+      await tick(5000);
+      const content = () =>
+        qa(el, "lightning-formatted-rich-text").filter(
+          (n) => n.value && n.value.includes("x")
+        );
+      expect(content().length).toBeGreaterThan(0);
+
+      q(el, "lightning-button-menu").dispatchEvent(
+        new CustomEvent("select", { detail: { value: "new" } })
+      );
+      await flush();
+
+      expect(content()).toHaveLength(0);
+      expect(qa(el, ".aml-empty-state").length).toBeGreaterThan(0);
+    });
   });
 
   it("flips the sound item and reflects it in the label and check", async () => {
