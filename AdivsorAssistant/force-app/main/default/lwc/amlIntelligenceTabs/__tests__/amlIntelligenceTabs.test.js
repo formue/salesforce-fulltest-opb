@@ -887,3 +887,61 @@ describe("saved-record hydration", () => {
     expect(values.some((v) => v && v.includes("Identity Check"))).toBe(false);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Slice 1: only one context panel may be open at a time. Pins is a fixed
+// sidebar, but Flags and Audit sit in the page flow -- opening two of them
+// together used to push the analysis itself off-screen.
+// ---------------------------------------------------------------------------
+describe("context panels", () => {
+  /** Click a toolbar button by its (count-bearing) label prefix. */
+  const openPanel = async (el, prefix) => {
+    qa(el, "lightning-button")
+      .find((b) => b.label && b.label.startsWith(prefix))
+      .click();
+    await flush();
+  };
+
+  const PANELS = [
+    ["Pins", ".aml-pin-panel"],
+    ["Flags", ".aml-flag-panel"],
+    ["Audit Log", ".aml-audit-panel"]
+  ];
+
+  it.each(PANELS)(
+    "opens and closes the %s panel on its own",
+    async (label, selector) => {
+      const el = await mount();
+      await openPanel(el, label);
+      expect(q(el, selector)).not.toBeNull();
+      await openPanel(el, label);
+      expect(q(el, selector)).toBeNull();
+    }
+  );
+
+  it.each([
+    ["Pins", "Flags"],
+    ["Flags", "Audit Log"],
+    ["Audit Log", "Pins"]
+  ])("closes the %s panel when %s is opened", async (first, second) => {
+    const el = await mount();
+    const firstSel = PANELS.find((p) => p[0] === first)[1];
+    const secondSel = PANELS.find((p) => p[0] === second)[1];
+
+    await openPanel(el, first);
+    await openPanel(el, second);
+
+    expect(q(el, firstSel)).toBeNull();
+    expect(q(el, secondSel)).not.toBeNull();
+  });
+
+  it("never renders more than one context panel at a time", async () => {
+    const el = await mount();
+    for (const [label] of PANELS) {
+      // eslint-disable-next-line no-await-in-loop
+      await openPanel(el, label);
+      const open = PANELS.filter(([, sel]) => q(el, sel) !== null);
+      expect(open).toHaveLength(1);
+    }
+  });
+});

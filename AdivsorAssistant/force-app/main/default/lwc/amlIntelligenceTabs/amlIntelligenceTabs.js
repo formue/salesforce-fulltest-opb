@@ -1218,7 +1218,11 @@ export default class AmlIntelligenceTabs extends LightningElement {
     this.flaggedItems = [];
   }
   toggleFlagPanel() {
-    this._isFlagPanelOpen = !this._isFlagPanelOpen;
+    // Only one context panel at a time: two of the three sit in the page flow
+    // and stack the analysis off-screen when opened together.
+    const next = !this._isFlagPanelOpen;
+    this._closeContextPanels();
+    this._isFlagPanelOpen = next;
   }
 
   toggleAuditTrail(event) {
@@ -2093,7 +2097,9 @@ export default class AmlIntelligenceTabs extends LightningElement {
     this._pinnedItems = this._pinnedItems.filter((p) => p.id !== id);
   }
   togglePinPanel() {
-    this._isPinPanelOpen = !this._isPinPanelOpen;
+    const next = !this._isPinPanelOpen;
+    this._closeContextPanels();
+    this._isPinPanelOpen = next;
   }
 
   // ==========================================
@@ -2201,7 +2207,15 @@ export default class AmlIntelligenceTabs extends LightningElement {
     this._auditLog = log.length > 200 ? log.slice(-200) : log;
   }
   toggleAuditPanel() {
-    this._isAuditPanelOpen = !this._isAuditPanelOpen;
+    const next = !this._isAuditPanelOpen;
+    this._closeContextPanels();
+    this._isAuditPanelOpen = next;
+  }
+
+  _closeContextPanels() {
+    this._isPinPanelOpen = false;
+    this._isFlagPanelOpen = false;
+    this._isAuditPanelOpen = false;
   }
 
   // ==========================================
