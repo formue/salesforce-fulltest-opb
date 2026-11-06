@@ -157,10 +157,6 @@ export default class AmlIntelligenceTabs extends LightningElement {
   @track _auditLog = [];
   @track _isAuditPanelOpen = false;
 
-  // User Guide
-  @track _guideOpen = false;
-  @track _guideTab = "reference";
-
   // Feature: Tab review tracking (completion checklist)
   @track _reviewedTabs = {}; // { tabId: true } — set when analyst views tab for 3+ seconds
   _reviewTimers = {}; // { tabId: timeoutId } — pending review timers
@@ -823,44 +819,6 @@ export default class AmlIntelligenceTabs extends LightningElement {
   get notesCount() {
     return Object.values(this._analystNotes).filter((n) => n && n.trim())
       .length;
-  }
-
-  // User Guide
-  get guideClass() {
-    return this._guideOpen ? "aml-guide aml-guide-open" : "aml-guide";
-  }
-  get guideChevronClass() {
-    return this._guideOpen ? "aml-guide-chevron open" : "aml-guide-chevron";
-  }
-  get isGuideRefTab() {
-    return this._guideTab === "reference";
-  }
-  get isGuideFeatTab() {
-    return this._guideTab === "features";
-  }
-  get isGuideReleaseTab() {
-    return this._guideTab === "releases";
-  }
-  get guideRefTabClass() {
-    return this._guideTab === "reference"
-      ? "aml-guide-tab active"
-      : "aml-guide-tab";
-  }
-  get guideFeatTabClass() {
-    return this._guideTab === "features"
-      ? "aml-guide-tab active"
-      : "aml-guide-tab";
-  }
-  get guideReleaseTabClass() {
-    return this._guideTab === "releases"
-      ? "aml-guide-tab active"
-      : "aml-guide-tab";
-  }
-  handleToggleGuide() {
-    this._guideOpen = !this._guideOpen;
-  }
-  handleGuideTabSwitch(event) {
-    this._guideTab = event.currentTarget.dataset.tab;
   }
 
   // Tab review checklist

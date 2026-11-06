@@ -1176,3 +1176,30 @@ describe("risk gauge block", () => {
     expect(q(el, ".aml-gauge-label")).not.toBeNull();
   });
 });
+
+// ---------------------------------------------------------------------------
+// Slice 5: the inline User Guide (~700 lines of template, incl. dated release
+// notes) is gone. Its content lives in AdivsorAssistant/AML_INTELLIGENCE_GUIDE.md.
+// ---------------------------------------------------------------------------
+describe("user guide removal", () => {
+  it("renders no guide strip", async () => {
+    const el = await mount();
+    expect(q(el, ".aml-guide")).toBeNull();
+    expect(q(el, ".aml-guide-header")).toBeNull();
+    expect(qa(el, ".aml-guide-tab")).toHaveLength(0);
+  });
+
+  it("renders no guide sub-tab buttons", async () => {
+    const el = await mount();
+    const text = el.shadowRoot.textContent;
+    expect(text).not.toContain("User Guide");
+    expect(text).not.toContain("Quick Reference");
+    expect(text).not.toContain("Release Notes");
+  });
+
+  it("keeps the toolbar and tab bar intact without it", async () => {
+    const el = await mount();
+    expect(qa(el, '[role="tab"]')).toHaveLength(5);
+    expect(q(el, ".aml-toolbar")).not.toBeNull();
+  });
+});
