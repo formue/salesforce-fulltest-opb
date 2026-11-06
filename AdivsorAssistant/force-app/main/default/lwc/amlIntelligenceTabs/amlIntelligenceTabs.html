@@ -1831,25 +1831,12 @@
                         >
                           <template lwc:if={tab.hasParsedSections}>
                             <!-- Expand/Collapse All -->
-                            <div
-                              style="
-                                display: flex;
-                                gap: 8px;
-                                margin-bottom: 12px;
-                              "
-                            >
+                            <div class="aml-section-toggle-all">
                               <lightning-button
                                 variant="base"
-                                label="Expand All"
+                                label={tab.toggleAllLabel}
                                 data-id={tab.id}
-                                onclick={handleExpandAllSections}
-                              ></lightning-button>
-                              <lightning-button
-                                class="slds-var-m-left_x-small"
-                                variant="base"
-                                label="Collapse All"
-                                data-id={tab.id}
-                                onclick={handleCollapseAllSections}
+                                onclick={handleToggleAllSections}
                               ></lightning-button>
                             </div>
                             <template

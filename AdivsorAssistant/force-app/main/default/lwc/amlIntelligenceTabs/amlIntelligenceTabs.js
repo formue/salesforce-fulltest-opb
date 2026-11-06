@@ -483,6 +483,14 @@ export default class AmlIntelligenceTabs extends LightningElement {
           : "Analyst Notes",
         parsedSections: parsedSecs,
         hasParsedSections: parsedSecs.length > 0,
+        // Derived from _collapsedSections on every render rather than stored:
+        // a per-tab allExpanded field would go stale the moment a single
+        // accordion is toggled, and stale per-tab fields are what made failed
+        // sections report as successes before.
+        anySectionExpanded: parsedSecs.some((s) => s.isExpanded),
+        toggleAllLabel: parsedSecs.some((s) => s.isExpanded)
+          ? "Collapse all"
+          : "Expand all",
         auditTrailLabel: tab.showAuditTrail
           ? "Hide Audit Trail"
           : "View Audit Trail",
@@ -2193,6 +2201,21 @@ export default class AmlIntelligenceTabs extends LightningElement {
       ...this._collapsedSections,
       [sectionId]: !this._collapsedSections[sectionId]
     };
+  }
+
+  /**
+   * One button instead of two. Delegates to the unchanged expand/collapse
+   * handlers so their behaviour (and their coverage) is untouched.
+   */
+  handleToggleAllSections(event) {
+    const tabId = event.currentTarget.dataset.id;
+    const tab = this.processedTabs.find((t) => t.id === tabId);
+    if (!tab) return;
+    if (tab.anySectionExpanded) {
+      this.handleCollapseAllSections(event);
+    } else {
+      this.handleExpandAllSections(event);
+    }
   }
 
   handleExpandAllSections(event) {

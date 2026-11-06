@@ -1019,3 +1019,82 @@ describe("section meta row", () => {
     expect(qa(el, ".aml-meta-pill")).toHaveLength(0);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Slice 3: Expand All + Collapse All collapse into one toggle whose label is
+// derived from _collapsedSections, never from a stored per-tab field.
+// ---------------------------------------------------------------------------
+describe("section expand/collapse toggle", () => {
+  useFakeTimers();
+
+  // _parseIntoSections splits on a /(?=\*\*[^*]+\*\*)/ lookahead, which also
+  // fires on a header's own CLOSING "**" when the body between two headers is
+  // asterisk-free -- that collapses the split and yields zero usable headers.
+  // Real Agentforce output carries markdown bullets, which breaks the run and
+  // lets the headers survive, so the fixture mirrors that shape.
+  const THREE_SECTIONS =
+    "**Header One**\n* alpha\n* beta\n" +
+    "**Header Two**\n* gamma\n" +
+    "**Header Three**\n* delta";
+
+  const toggle = (el) =>
+    qa(el, "lightning-button").find(
+      (b) => b.label === "Collapse all" || b.label === "Expand all"
+    );
+
+  /** Run every tab to completion with multi-section output. */
+  async function runWithSections() {
+    generateAMLSection.mockResolvedValue(THREE_SECTIONS);
+    const el = await startRun();
+    await tick(5000);
+    return el;
+  }
+
+  it("offers one toggle, not an Expand All / Collapse All pair", async () => {
+    const el = await runWithSections();
+    const labels = qa(el, "lightning-button").map((b) => b.label);
+    expect(labels).not.toContain("Expand All");
+    expect(labels).not.toContain("Collapse All");
+    expect(toggle(el)).toBeDefined();
+  });
+
+  it("collapses every section and flips the label back", async () => {
+    const el = await runWithSections();
+    expect(qa(el, ".aml-section-body").length).toBeGreaterThan(0);
+    expect(toggle(el).label).toBe("Collapse all");
+
+    toggle(el).click();
+    await flush();
+
+    expect(qa(el, ".aml-section-body")).toHaveLength(0);
+    expect(toggle(el).label).toBe("Expand all");
+  });
+
+  it("expands every section again on the second click", async () => {
+    const el = await runWithSections();
+    const before = qa(el, ".aml-section-body").length;
+
+    toggle(el).click();
+    await flush();
+    toggle(el).click();
+    await flush();
+
+    expect(qa(el, ".aml-section-body")).toHaveLength(before);
+    expect(toggle(el).label).toBe("Collapse all");
+  });
+
+  // The label must follow the real collapse state, so collapsing a single
+  // accordion by hand cannot leave the toggle claiming "Collapse all" for a
+  // tab that is already fully collapsed.
+  it("tracks a single accordion collapsed by hand", async () => {
+    const el = await runWithSections();
+    const headers = qa(el, ".aml-section-header");
+    expect(headers.length).toBeGreaterThan(1);
+
+    headers.forEach((h) => h.click());
+    await flush();
+
+    expect(qa(el, ".aml-section-body")).toHaveLength(0);
+    expect(toggle(el).label).toBe("Expand all");
+  });
+});

@@ -1251,6 +1251,12 @@
   color: var(--danger-red);
 }
 
+.aml-section-toggle-all {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
 /* ==========================================
    22b. SECTION META PILLS
    One shape for every section-header pill (engine, timestamp, review state)
