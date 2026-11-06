@@ -211,7 +211,6 @@
               <h1 class="wph-title"><b>Agentforce AML Intelligence</b></h1>
               <span class="wph-beta-badge">Beta</span>
             </div>
-            <p class="wph-subtitle">Automated Risk &amp; Client Analysis</p>
           </div>
         </div>
 
@@ -233,14 +232,6 @@
 
           <lightning-button
             class="slds-var-m-right_xx-small"
-            variant="neutral"
-            label="New"
-            icon-name="utility:new"
-            title="Clear everything and start fresh"
-            onclick={handleNewAnalysis}
-          ></lightning-button>
-          <lightning-button
-            class="slds-var-m-right_xx-small"
             variant="brand"
             label="Run All"
             icon-name="utility:play"
@@ -256,13 +247,34 @@
             disabled={isQueueRunning}
             onclick={handleRefreshAll}
           ></lightning-button-icon>
-          <lightning-button-icon
-            icon-name="utility:setup"
-            variant="bare"
-            alternative-text="Model Settings"
-            title="Model Settings"
-            onclick={handleOpenSettings}
-          ></lightning-button-icon>
+          <!-- Overflow: the rarely-used and the destructive. "New" wipes
+               everything, so it no longer sits beside "Run All". -->
+          <lightning-button-menu
+            alternative-text="More actions"
+            title="More actions"
+            variant="border-filled"
+            icon-size="x-small"
+            menu-alignment="auto"
+            onselect={handleHeaderMenuSelect}
+          >
+            <lightning-menu-item
+              value="settings"
+              label="Model Settings"
+              prefix-icon-name="utility:setup"
+            ></lightning-menu-item>
+            <lightning-menu-item
+              value="sound"
+              label={soundToggleLabel}
+              prefix-icon-name={soundToggleIcon}
+              checked={isSoundEnabled}
+            ></lightning-menu-item>
+            <lightning-menu-divider></lightning-menu-divider>
+            <lightning-menu-item
+              value="new"
+              label="New Analysis"
+              prefix-icon-name="utility:new"
+            ></lightning-menu-item>
+          </lightning-button-menu>
         </div>
       </header>
 
@@ -348,13 +360,6 @@
               </template>
             </span>
           </template>
-          <lightning-button-icon
-            icon-name={soundToggleIcon}
-            variant="bare"
-            alternative-text={soundToggleLabel}
-            title={soundToggleLabel}
-            onclick={toggleSound}
-          ></lightning-button-icon>
         </div>
       </div>
 

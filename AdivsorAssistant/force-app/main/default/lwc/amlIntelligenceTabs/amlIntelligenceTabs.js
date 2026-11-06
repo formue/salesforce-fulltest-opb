@@ -864,6 +864,9 @@ export default class AmlIntelligenceTabs extends LightningElement {
   get soundToggleIcon() {
     return this._soundEnabled ? "utility:volume_high" : "utility:volume_off";
   }
+  get isSoundEnabled() {
+    return this._soundEnabled;
+  }
   get soundToggleLabel() {
     return this._soundEnabled ? "Sound On" : "Sound Off";
   }
@@ -1105,6 +1108,26 @@ export default class AmlIntelligenceTabs extends LightningElement {
   // ==========================================
   // UI SETTINGS & INTERACTION HANDLERS
   // ==========================================
+
+  /**
+   * Header overflow menu. Dispatches to the existing handlers unchanged, so
+   * reverting this slice is a markup hunk plus this method.
+   */
+  handleHeaderMenuSelect(event) {
+    switch (event.detail.value) {
+      case "settings":
+        this.handleOpenSettings();
+        break;
+      case "sound":
+        this.toggleSound();
+        break;
+      case "new":
+        this.handleNewAnalysis();
+        break;
+      default:
+        break;
+    }
+  }
 
   handleOpenSettings() {
     this.isSettingsModalOpen = true;

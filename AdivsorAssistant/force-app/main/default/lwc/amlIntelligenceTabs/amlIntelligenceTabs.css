@@ -87,11 +87,16 @@
   border-radius: var(--radius-xl);
   padding: 0 28px 28px;
   position: relative;
-  overflow: hidden;
+  /* NOT overflow:hidden -- the header overflow menu's dropdown is absolutely
+     positioned and would be clipped by it. The dot pattern keeps its own
+     rounded corners below instead. */
+  overflow: visible;
 }
 .wph-bg-pattern {
   position: absolute;
   inset: 0;
+  border-radius: var(--radius-xl);
+  overflow: hidden;
   background-image: radial-gradient(
     circle,
     rgba(30, 58, 95, 0.1) 1px,

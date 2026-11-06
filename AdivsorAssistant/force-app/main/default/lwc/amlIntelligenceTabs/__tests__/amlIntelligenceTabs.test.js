@@ -100,6 +100,26 @@ async function startRun(props = ALL_PROMPTS) {
   return el;
 }
 
+/**
+ * Settings now lives behind the header overflow menu, so opening it is a
+ * select event rather than a click on a gear icon. The sfdx-lwc-jest
+ * buttonMenu stub emits nothing of its own, so dispatch the event directly.
+ */
+async function openSettings(el) {
+  q(el, "lightning-button-menu").dispatchEvent(
+    new CustomEvent("select", { detail: { value: "settings" } })
+  );
+  await flush();
+}
+
+/** Close the Settings modal the way the analyst does. */
+async function closeSettings(el) {
+  qa(el, "lightning-button")
+    .find((b) => b.label === "Apply & Close")
+    .click();
+  await flush();
+}
+
 describe("fake-timer harness (slice 0)", () => {
   useFakeTimers();
 
@@ -206,8 +226,7 @@ describe("modals", () => {
 
   it("renders exactly one modal when settings is opened", async () => {
     const el = await mount();
-    q(el, 'lightning-button-icon[title="Model Settings"]').click();
-    await flush();
+    await openSettings(el);
     expect(qa(el, ".slds-modal")).toHaveLength(1);
   });
 
@@ -215,8 +234,7 @@ describe("modals", () => {
   // <button class="modern-btn">.
   it("uses base components for the settings modal footer and close button", async () => {
     const el = await mount();
-    q(el, 'lightning-button-icon[title="Model Settings"]').click();
-    await flush();
+    await openSettings(el);
 
     const modal = q(el, ".slds-modal");
     expect(modal.querySelectorAll("lightning-button")).toHaveLength(1);
@@ -252,8 +270,10 @@ describe("header and toolbar (slice 3b)", () => {
 
   it("gives the icon-only header actions an accessible name", async () => {
     const el = await mount();
-    const settings = q(el, 'lightning-button-icon[title="Model Settings"]');
-    expect(settings.alternativeText).toBe("Model Settings");
+    const menu = q(el, "lightning-button-menu");
+    expect(menu.alternativeText).toBe("More actions");
+    const items = qa(el, "lightning-menu-item").map((i) => i.value);
+    expect(items).toEqual(["settings", "sound", "new"]);
   });
 });
 
@@ -483,12 +503,12 @@ describe("cancel (slice 2)", () => {
     // The batch execution-mode toggle lives in the Settings modal. Two
     // controls carry data-mode="serial"; the batch one comes first, the Pro
     // execution-mode one second.
-    q(el, 'lightning-button-icon[title="Model Settings"]').click();
-    await flush();
+    await openSettings(el);
     qa(el, '[data-mode="serial"]')[0].click();
     await flush();
-    q(el, 'lightning-button-icon[title="Model Settings"]').click();
-    await flush();
+    // The old gesture re-clicked the gear here, which never closed anything --
+    // handleOpenSettings sets true rather than toggling. Close it properly.
+    await closeSettings(el);
 
     runBtn(el).click();
     await flush();
@@ -1201,5 +1221,82 @@ describe("user guide removal", () => {
     const el = await mount();
     expect(qa(el, '[role="tab"]')).toHaveLength(5);
     expect(q(el, ".aml-toolbar")).not.toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Slice 6: the header keeps Run All and Refresh; New, Model Settings and the
+// sound toggle move behind one overflow menu.
+// ---------------------------------------------------------------------------
+describe("header overflow menu", () => {
+  it("leaves only Run All, Refresh and the menu in the header", async () => {
+    const el = await mount();
+    const header = q(el, ".wph-header-right");
+    const labels = [...header.querySelectorAll("lightning-button")].map(
+      (b) => b.label
+    );
+    expect(labels).toEqual(["Run All"]);
+    expect(header.querySelectorAll("lightning-button-icon")).toHaveLength(1);
+    expect(header.querySelectorAll("lightning-button-menu")).toHaveLength(1);
+  });
+
+  it("drops the decorative subtitle", async () => {
+    const el = await mount();
+    expect(q(el, ".wph-subtitle")).toBeNull();
+    expect(q(el, ".wph-title").textContent).toContain(
+      "Agentforce AML Intelligence"
+    );
+  });
+
+  it("opens the settings modal from the menu", async () => {
+    const el = await mount();
+    expect(qa(el, ".slds-modal")).toHaveLength(0);
+    await openSettings(el);
+    expect(qa(el, ".slds-modal")).toHaveLength(1);
+  });
+
+  it("starts a new analysis from the menu", async () => {
+    const el = await mount();
+    q(el, "lightning-button-menu").dispatchEvent(
+      new CustomEvent("select", { detail: { value: "new" } })
+    );
+    await flush();
+    // New clears everything, so every tab is back to its empty state.
+    expect(qa(el, ".aml-empty-state").length).toBeGreaterThan(0);
+  });
+
+  it("flips the sound item and reflects it in the label and check", async () => {
+    const el = await mount();
+    const soundItem = () =>
+      qa(el, "lightning-menu-item").find((i) => i.value === "sound");
+    const before = soundItem().label;
+    expect(soundItem().checked).toBe(false); // sound ships off
+
+    q(el, "lightning-button-menu").dispatchEvent(
+      new CustomEvent("select", { detail: { value: "sound" } })
+    );
+    await flush();
+
+    expect(soundItem().label).not.toBe(before);
+    expect(soundItem().checked).toBe(true);
+  });
+
+  it("no longer renders a sound button in the toolbar", async () => {
+    const el = await mount();
+    const toolbar = q(el, ".aml-toolbar");
+    const titles = [...toolbar.querySelectorAll("lightning-button-icon")].map(
+      (b) => b.title
+    );
+    expect(titles).not.toContain("Sound On");
+    expect(titles).not.toContain("Sound Off");
+  });
+
+  it("ignores an unknown menu value", async () => {
+    const el = await mount();
+    q(el, "lightning-button-menu").dispatchEvent(
+      new CustomEvent("select", { detail: { value: "nope" } })
+    );
+    await flush();
+    expect(qa(el, ".slds-modal")).toHaveLength(0);
   });
 });
