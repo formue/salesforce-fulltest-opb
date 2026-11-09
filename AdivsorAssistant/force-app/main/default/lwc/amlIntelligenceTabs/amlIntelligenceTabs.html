@@ -7,9 +7,8 @@
     <template lwc:if={floatingAction.show}>
       <div style={floatingStyle} class="floating-flag-btn">
         <button
-          class="modern-btn modern-btn-primary"
+          class="modern-btn modern-btn-primary aml-float-btn aml-float-btn_flag"
           onclick={handleFlagText}
-          style="padding: 4px 10px; font-size: 11px; margin-right: 4px"
         >
           <lightning-icon
             icon-name="utility:priority"
@@ -20,9 +19,8 @@
           Flag
         </button>
         <button
-          class="modern-btn modern-btn-outline"
+          class="modern-btn modern-btn-outline aml-float-btn"
           onclick={handlePinText}
-          style="padding: 4px 10px; font-size: 11px; background: #fff"
         >
           <lightning-icon
             icon-name="utility:bookmark"
@@ -31,156 +29,6 @@
           ></lightning-icon>
           Pin
         </button>
-      </div>
-    </template>
-
-    <!-- ========================================== -->
-    <!-- ANALYSIS CHAT PANEL (QA ASSISTANT)         -->
-    <!-- Conditionally rendered via flowApiName     -->
-    <!-- ========================================== -->
-    <template lwc:if={flowApiNameChatQA}>
-      <template lwc:if={isChatOpen}>
-        <div class="chat-panel fade-in">
-          <div class="chat-header slds-media slds-media_center">
-            <div class="slds-media__figure">
-              <lightning-icon
-                icon-name="standard:bot"
-                size="small"
-              ></lightning-icon>
-            </div>
-            <div class="slds-media__body">
-              <h3
-                class="slds-text-heading_small slds-text-title_bold"
-                style="color: var(--brand-dark); font-size: 0.85rem"
-              >
-                Analysis Chat
-              </h3>
-            </div>
-            <button
-              class="slds-button slds-button_icon"
-              title="Close"
-              onclick={toggleChat}
-            >
-              <lightning-icon
-                icon-name="utility:close"
-                size="small"
-              ></lightning-icon>
-            </button>
-          </div>
-
-          <div class="chat-history">
-            <!-- Iterates over Chat Message History -->
-            <template for:each={chatMessages} for:item="msg">
-              <div key={msg.id} class={msg.isUser}>
-                <template lwc:if={msg.isUser}>
-                  <div class="chat-bubble-user">{msg.text}</div>
-                </template>
-                <template lwc:else>
-                  <div class="chat-bubble-bot">
-                    <lightning-formatted-rich-text
-                      value={msg.text}
-                    ></lightning-formatted-rich-text>
-                  </div>
-                </template>
-              </div>
-            </template>
-            <!-- Dynamic Loading Indicator (Bouncing Dots) -->
-            <template lwc:if={isChatLoading}>
-              <div
-                class="chat-bubble-bot typing-indicator"
-                role="status"
-                aria-live="polite"
-              >
-                <span></span><span></span><span></span>
-                <span class="slds-assistive-text">Agentforce is typing</span>
-              </div>
-            </template>
-          </div>
-
-          <div class="chat-input-area slds-grid slds-media_center">
-            <lightning-input
-              type="text"
-              variant="label-hidden"
-              value={chatInputText}
-              onchange={handleChatInputChange}
-              placeholder="Ask about the analysis..."
-              class="slds-col slds-var-m-right_x-small"
-              disabled={isChatLoading}
-            ></lightning-input>
-            <lightning-button-icon
-              icon-name="utility:send"
-              variant="brand"
-              alternative-text="Send message"
-              title="Send message"
-              disabled={isChatLoading}
-              onclick={handleSendChat}
-            ></lightning-button-icon>
-          </div>
-        </div>
-      </template>
-    </template>
-
-    <!-- ========================================== -->
-    <!-- PIN SIDEBAR PANEL                          -->
-    <!-- ========================================== -->
-    <template lwc:if={_isPinPanelOpen}>
-      <div class="aml-pin-panel fade-in">
-        <div class="chat-header">
-          <div class="slds-media slds-media_center">
-            <div class="slds-media__figure">
-              <lightning-icon
-                icon-name="utility:bookmark"
-                size="small"
-              ></lightning-icon>
-            </div>
-            <div class="slds-media__body">
-              <h3
-                class="slds-text-heading_small slds-text-title_bold"
-                style="color: var(--brand-dark); font-size: 0.85rem"
-              >
-                Pinned Findings ({pinnedCount})
-              </h3>
-            </div>
-          </div>
-          <lightning-button-icon
-            icon-name="utility:close"
-            variant="bare"
-            alternative-text="Close"
-            title="Close"
-            onclick={togglePinPanel}
-          ></lightning-button-icon>
-        </div>
-        <div
-          class="aml-pin-list"
-          style="flex: 1; overflow-y: auto; padding: 12px"
-        >
-          <template lwc:if={hasPinnedItems}>
-            <template for:each={_pinnedItems} for:item="pin">
-              <div key={pin.id} class="aml-pin-item">
-                <p style="font-size: 0.82rem; flex: 1">{pin.text}</p>
-                <button
-                  class="aml-pin-remove"
-                  data-id={pin.id}
-                  onclick={handleRemovePin}
-                  title="Remove"
-                >
-                  <lightning-icon
-                    icon-name="utility:close"
-                    size="xx-small"
-                  ></lightning-icon>
-                </button>
-              </div>
-            </template>
-          </template>
-          <template lwc:else>
-            <p
-              class="slds-text-color_weak slds-text-align_center"
-              style="font-size: 0.82rem; padding: 24px"
-            >
-              Select text and click "Pin" to bookmark key findings.
-            </p>
-          </template>
-        </div>
       </div>
     </template>
 
@@ -262,12 +110,6 @@
               label="Model Settings"
               prefix-icon-name="utility:setup"
             ></lightning-menu-item>
-            <lightning-menu-item
-              value="sound"
-              label={soundToggleLabel}
-              prefix-icon-name={soundToggleIcon}
-              checked={isSoundEnabled}
-            ></lightning-menu-item>
             <lightning-menu-divider></lightning-menu-divider>
             <lightning-menu-item
               value="new"
@@ -282,27 +124,10 @@
       <div class="aml-toolbar">
         <!-- Tools group -->
         <lightning-button-group class="aml-toolbar-btn-group">
-          <template lwc:if={flowApiNameChatQA}>
-            <lightning-button
-              label="Chat"
-              icon-name="utility:chat"
-              onclick={toggleChat}
-            ></lightning-button>
-          </template>
           <lightning-button
-            label={pinsLabel}
-            icon-name="utility:bookmark"
-            onclick={togglePinPanel}
-          ></lightning-button>
-          <lightning-button
-            label={flagsLabel}
-            icon-name="utility:priority"
-            onclick={toggleFlagPanel}
-          ></lightning-button>
-          <lightning-button
-            label={auditLabel}
-            icon-name="utility:date_time"
-            onclick={toggleAuditPanel}
+            label="Review"
+            icon-name="utility:preview"
+            onclick={toggleWorkspace}
           ></lightning-button>
         </lightning-button-group>
 
@@ -321,174 +146,191 @@
               icon-name="utility:save"
               onclick={handleOpenSaveModal}
             ></lightning-button>
-            <template lwc:if={canSplitView}>
-              <lightning-button
-                label="Split View"
-                icon-name="utility:layout"
-                onclick={toggleSplitView}
-              ></lightning-button>
-            </template>
           </lightning-button-group>
         </template>
 
         <!-- Review progress (right side) -->
-        <div class="aml-toolbar-group" style="margin-left: auto">
+        <div class="aml-toolbar-group aml-toolbar-group_end">
           <template lwc:if={totalContentTabs}>
             <span class="aml-review-progress">
               <lightning-icon
                 icon-name="utility:checkin"
                 size="xx-small"
-                class="slds-var-m-right_xx-small"
-                style="--sds-c-icon-color-foreground-default: var(--text-muted)"
+                class="slds-var-m-right_xx-small aml-icon-muted"
               ></lightning-icon>
-              <span style="font-size: 0.72rem; color: var(--text-muted)"
+              <span class="aml-review-progress__label"
                 >{reviewProgressLabel}</span
               >
               <template lwc:if={hasUnreviewedTabs}>
-                <span
-                  style="
-                    background: var(--warning-amber);
-                    color: #fff;
-                    border-radius: 50px;
-                    font-size: 0.6rem;
-                    padding: 1px 6px;
-                    margin-left: 4px;
-                    font-weight: 700;
-                  "
-                  >{unreviewedCount}</span
-                >
+                <span class="aml-count-badge">{unreviewedCount}</span>
               </template>
             </span>
           </template>
         </div>
       </div>
 
-      <!-- COLLAPSIBLE FLAG PANEL -->
-      <template lwc:if={_isFlagPanelOpen}>
-        <div class="aml-flag-panel fade-in" style="padding: 0 16px">
+      <!-- REVIEW WORKSPACE — Pins / Flags / Audit as internal tabs -->
+      <template lwc:if={_isWorkspaceOpen}>
+        <div class="aml-workspace fade-in">
           <div
-            style="
-              display: flex;
-              align-items: center;
-              justify-content: space-between;
-              margin-bottom: 8px;
-            "
+            class="aml-workspace-tabs"
+            role="tablist"
+            aria-label="Review workspace"
           >
-            <span
-              style="
-                font-size: 0.82rem;
-                font-weight: 700;
-                color: var(--text-main);
-              "
-              >Flagged Items ({flaggedCount})</span
+            <button
+              type="button"
+              class={workspacePinsTabClass}
+              data-tab="pins"
+              onclick={handleWorkspaceTab}
+              role="tab"
+              aria-selected={isWorkspacePins}
             >
-            <template lwc:if={hasFlaggedItems}>
-              <lightning-button
-                variant="destructive-text"
-                label="Clear All"
-                onclick={handleClearAllFlags}
-              ></lightning-button>
-            </template>
+              <lightning-icon
+                icon-name="utility:bookmark"
+                size="xx-small"
+                class="slds-var-m-right_xx-small"
+              ></lightning-icon>
+              {pinsLabel}
+            </button>
+            <button
+              type="button"
+              class={workspaceFlagsTabClass}
+              data-tab="flags"
+              onclick={handleWorkspaceTab}
+              role="tab"
+              aria-selected={isWorkspaceFlags}
+            >
+              <lightning-icon
+                icon-name="utility:priority"
+                size="xx-small"
+                class="slds-var-m-right_xx-small"
+              ></lightning-icon>
+              {flagsLabel}
+            </button>
+            <button
+              type="button"
+              class={workspaceAuditTabClass}
+              data-tab="audit"
+              onclick={handleWorkspaceTab}
+              role="tab"
+              aria-selected={isWorkspaceAudit}
+            >
+              <lightning-icon
+                icon-name="utility:date_time"
+                size="xx-small"
+                class="slds-var-m-right_xx-small"
+              ></lightning-icon>
+              {auditLabel}
+            </button>
+            <lightning-button-icon
+              class="aml-workspace-close"
+              icon-name="utility:close"
+              variant="bare"
+              alternative-text="Close review workspace"
+              title="Close"
+              onclick={toggleWorkspace}
+            ></lightning-button-icon>
           </div>
-          <template lwc:if={hasFlaggedItems}>
-            <template for:each={flaggedItems} for:item="flag">
-              <div key={flag.id} class="aml-flag-item">
-                <p style="font-size: 0.8rem; flex: 1; margin: 0">
-                  "{flag.text}"
-                </p>
-                <button
-                  class="aml-flag-remove"
-                  data-id={flag.id}
-                  onclick={handleRemoveFlag}
-                  title="Remove flag"
-                >
-                  <lightning-icon
-                    icon-name="utility:close"
-                    size="xx-small"
-                  ></lightning-icon>
-                </button>
-              </div>
-            </template>
-          </template>
-          <template lwc:else>
-            <p class="slds-text-color_weak" style="font-size: 0.8rem">
-              No items flagged yet. Select text in the analysis to flag.
-            </p>
-          </template>
-        </div>
-      </template>
 
-      <!-- AUDIT LOG PANEL -->
-      <template lwc:if={_isAuditPanelOpen}>
-        <div
-          class="aml-audit-panel fade-in"
-          style="padding: 0 16px; margin-bottom: 16px"
-        >
-          <div
-            style="
-              display: flex;
-              align-items: center;
-              justify-content: space-between;
-              margin-bottom: 8px;
-            "
-          >
-            <span
-              style="
-                font-size: 0.82rem;
-                font-weight: 700;
-                color: var(--text-main);
-              "
-              >Session Audit Log</span
-            >
-            <span style="font-size: 0.72rem; color: var(--text-muted)"
-              >{auditCount} entries</span
-            >
-          </div>
-          <div
-            style="
-              max-height: 250px;
-              overflow-y: auto;
-              background: var(--bg-subtle);
-              border: 1px solid var(--border-color);
-              border-radius: var(--radius-sm);
-              padding: 8px;
-            "
-          >
-            <template for:each={_auditLog} for:item="entry">
-              <div key={entry.id} class="aml-audit-entry">
-                <span
-                  style="
-                    font-size: 0.7rem;
-                    color: var(--text-muted);
-                    min-width: 140px;
-                  "
-                  >{entry.timestamp}</span
+          <!-- PINS TAB -->
+          <template lwc:if={isWorkspacePins}>
+            <div class="aml-workspace-body" role="tabpanel" aria-label="Pins">
+              <template lwc:if={hasPinnedItems}>
+                <template for:each={_pinnedItems} for:item="pin">
+                  <div key={pin.id} class="aml-pin-item">
+                    <p class="aml-pin-text">{pin.text}</p>
+                    <button
+                      class="aml-pin-remove"
+                      data-id={pin.id}
+                      onclick={handleRemovePin}
+                      title="Remove"
+                    >
+                      <lightning-icon
+                        icon-name="utility:close"
+                        size="xx-small"
+                      ></lightning-icon>
+                    </button>
+                  </div>
+                </template>
+              </template>
+              <template lwc:else>
+                <p
+                  class="slds-text-color_weak slds-text-align_center aml-pin-empty"
                 >
-                <span
-                  style="
-                    font-size: 0.75rem;
-                    font-weight: 600;
-                    color: var(--text-main);
-                    text-transform: uppercase;
-                    min-width: 80px;
-                  "
-                  >{entry.action}</span
+                  Select text and click "Pin" to bookmark key findings.
+                </p>
+              </template>
+            </div>
+          </template>
+
+          <!-- FLAGS TAB -->
+          <template lwc:if={isWorkspaceFlags}>
+            <div class="aml-workspace-body" role="tabpanel" aria-label="Flags">
+              <div class="aml-panel-header">
+                <span class="aml-panel-title"
+                  >Flagged Items ({flaggedCount})</span
                 >
-                <span
-                  style="font-size: 0.78rem; color: var(--text-muted); flex: 1"
-                  >{entry.detail}</span
-                >
+                <template lwc:if={hasFlaggedItems}>
+                  <lightning-button
+                    variant="destructive-text"
+                    label="Clear All"
+                    onclick={handleClearAllFlags}
+                  ></lightning-button>
+                </template>
               </div>
-            </template>
-            <template lwc:if={noAuditEntries}>
-              <p
-                class="slds-text-color_weak slds-text-align_center"
-                style="font-size: 0.8rem; padding: 16px"
-              >
-                No actions logged yet.
-              </p>
-            </template>
-          </div>
+              <template lwc:if={hasFlaggedItems}>
+                <template for:each={flaggedItems} for:item="flag">
+                  <div key={flag.id} class="aml-flag-item">
+                    <p class="aml-flag-text">"{flag.text}"</p>
+                    <button
+                      class="aml-flag-remove"
+                      data-id={flag.id}
+                      onclick={handleRemoveFlag}
+                      title="Remove flag"
+                    >
+                      <lightning-icon
+                        icon-name="utility:close"
+                        size="xx-small"
+                      ></lightning-icon>
+                    </button>
+                  </div>
+                </template>
+              </template>
+              <template lwc:else>
+                <p
+                  class="slds-text-color_weak slds-text-align_center aml-panel-empty"
+                >
+                  No items flagged yet. Select text in the analysis to flag.
+                </p>
+              </template>
+            </div>
+          </template>
+
+          <!-- AUDIT TAB -->
+          <template lwc:if={isWorkspaceAudit}>
+            <div class="aml-workspace-body" role="tabpanel" aria-label="Audit">
+              <div class="aml-panel-header">
+                <span class="aml-panel-title">Session Audit Log</span>
+                <span class="aml-panel-count">{auditCount} entries</span>
+              </div>
+              <div class="aml-audit-scroll">
+                <template for:each={_auditLog} for:item="entry">
+                  <div key={entry.id} class="aml-audit-entry">
+                    <span class="aml-audit-time">{entry.timestamp}</span>
+                    <span class="aml-audit-action">{entry.action}</span>
+                    <span class="aml-audit-detail">{entry.detail}</span>
+                  </div>
+                </template>
+                <template lwc:if={noAuditEntries}>
+                  <p
+                    class="slds-text-color_weak slds-text-align_center aml-audit-empty"
+                  >
+                    No actions logged yet.
+                  </p>
+                </template>
+              </div>
+            </div>
+          </template>
         </div>
       </template>
 
@@ -499,9 +341,7 @@
             class="overall-progress-container slds-var-m-bottom_medium fade-in"
           >
             <div class="progress-header">
-              <span
-                class="progress-title slds-text-title_bold"
-                style="color: var(--brand-dark)"
+              <span class="progress-title slds-text-title_bold"
                 >{batchStatusLabel}</span
               >
               <span class="slds-assistive-text" role="status" aria-live="polite"
@@ -527,18 +367,36 @@
           </div>
         </template>
 
+        <!-- VERDICT SUMMARY (shown once a run has produced results) -->
+        <template lwc:if={showVerdict}>
+          <div
+            class="aml-verdict slds-box slds-var-p-around_medium slds-var-m-bottom_medium slds-grid slds-grid_align-spread slds-grid_vertical-align-center fade-in"
+          >
+            <div class="slds-grid slds-grid_vertical-align-center">
+              <lightning-icon
+                icon-name="utility:shield"
+                size="small"
+                class="slds-var-m-right_small aml-icon-accent"
+              ></lightning-icon>
+              <div>
+                <p class="aml-verdict__title slds-text-title_bold">
+                  Analysis complete
+                </p>
+                <p class="aml-verdict__meta slds-text-color_weak">
+                  {verdictSummary}
+                </p>
+              </div>
+            </div>
+            <span class={verdictPillClass}>{verdictRiskLabel}</span>
+          </div>
+        </template>
+
         <!-- TAB NAVIGATION BAR -->
         <div
           class="modern-tab-bar slds-var-m-bottom_medium slds-var-m-top_small"
           role="tablist"
           aria-label="AML analysis sections"
           onkeydown={handleTabKeydown}
-          style="
-            background: var(--bg-subtle);
-            border-radius: 50px;
-            padding: 4px;
-            display: inline-block;
-          "
         >
           <template for:each={processedTabs} for:item="tab">
             <button
@@ -565,719 +423,545 @@
         <!-- Wrapped in mouse listeners for text select -->
         <!-- ========================================== -->
 
-        <!-- SIDE-BY-SIDE VIEW -->
-        <template lwc:if={_isSplitView}>
-          <div class="aml-split-container slds-var-m-bottom_medium">
-            <div class="aml-split-panel">
-              <lightning-combobox
-                label="Left Panel"
-                variant="label-hidden"
-                value={_splitLeftTabId}
-                options={splitLeftOptions}
-                onchange={handleSplitLeftChange}
-                placeholder="Select tab..."
-                class="slds-var-m-bottom_small"
-              ></lightning-combobox>
-              <template lwc:if={splitLeftTab}>
+        <!-- Section results -->
+        <div
+          class="modern-tab-content-area"
+          onmouseup={handleMouseUp}
+          onmousedown={handleMouseDown}
+        >
+          <template for:each={processedTabs} for:item="tab">
+            <!-- Renders the actively selected tab pane -->
+            <div
+              key={tab.id}
+              lwc:if={tab.isActive}
+              class="tab-content-pane fade-in"
+              role="tabpanel"
+              aria-label={tab.label}
+            >
+              <!-- Tab-Specific Inputs (e.g., Activity Filters) -->
+              <template lwc:if={tab.isActivityTab}>
                 <div
-                  class="modern-content-box slds-var-p-around_medium"
-                  style="font-size: 0.8rem"
+                  class="activity-settings-panel slds-var-m-bottom_medium fade-in"
                 >
-                  <h3
-                    style="
-                      font-weight: 700;
-                      color: var(--brand-dark);
-                      margin-bottom: 8px;
-                    "
-                  >
-                    {splitLeftTab.label}
-                  </h3>
-                  <lightning-formatted-rich-text
-                    value={splitLeftTab.result}
-                  ></lightning-formatted-rich-text>
-                </div>
-              </template>
-            </div>
-            <div class="aml-split-panel">
-              <lightning-combobox
-                label="Right Panel"
-                variant="label-hidden"
-                value={_splitRightTabId}
-                options={splitRightOptions}
-                onchange={handleSplitRightChange}
-                placeholder="Select tab..."
-                class="slds-var-m-bottom_small"
-              ></lightning-combobox>
-              <template lwc:if={splitRightTab}>
-                <div
-                  class="modern-content-box slds-var-p-around_medium"
-                  style="font-size: 0.8rem"
-                >
-                  <h3
-                    style="
-                      font-weight: 700;
-                      color: var(--brand-dark);
-                      margin-bottom: 8px;
-                    "
-                  >
-                    {splitRightTab.label}
-                  </h3>
-                  <lightning-formatted-rich-text
-                    value={splitRightTab.result}
-                  ></lightning-formatted-rich-text>
-                </div>
-              </template>
-            </div>
-          </div>
-        </template>
-
-        <!-- Normal single-tab view (only when NOT in split view) -->
-        <template lwc:else>
-          <div
-            class="modern-tab-content-area"
-            onmouseup={handleMouseUp}
-            onmousedown={handleMouseDown}
-          >
-            <template for:each={processedTabs} for:item="tab">
-              <!-- Renders the actively selected tab pane -->
-              <div
-                key={tab.id}
-                lwc:if={tab.isActive}
-                class="tab-content-pane fade-in"
-                role="tabpanel"
-                aria-label={tab.label}
-              >
-                <!-- Tab-Specific Inputs (e.g., Activity Filters) -->
-                <template lwc:if={tab.isActivityTab}>
-                  <div
-                    class="activity-settings-panel slds-var-m-bottom_medium fade-in"
-                  >
+                  <div class="slds-grid slds-wrap slds-grid_vertical-align-end">
                     <div
-                      class="slds-grid slds-wrap slds-grid_vertical-align-end"
+                      class="slds-col slds-size_1-of-1 slds-var-m-bottom_small"
                     >
-                      <div
-                        class="slds-col slds-size_1-of-1 slds-var-m-bottom_small"
+                      <span
+                        class="slds-text-heading_small slds-text-title_bold aml-panel-heading"
                       >
-                        <span
-                          class="slds-text-heading_small slds-text-title_bold"
-                          style="color: var(--brand-dark); font-size: 0.85rem"
-                        >
-                          <lightning-icon
-                            icon-name="utility:filterList"
-                            size="x-small"
-                            class="slds-var-m-right_x-small"
-                            style="
-                              --sds-c-icon-color-foreground-default: var(
-                                --brand-accent
-                              );
-                            "
-                          ></lightning-icon>
-                          Analysis Scope & Parameters
-                        </span>
-                      </div>
-                      <div
-                        class="slds-col slds-size_1-of-2 slds-medium-size_1-of-3 slds-var-p-right_small"
-                      >
-                        <lightning-input
-                          type="number"
-                          label="Years to Analyze"
-                          value={activityYears}
-                          onchange={handleActivityYearsChange}
-                          min="1"
-                          max="20"
-                        ></lightning-input>
-                      </div>
-                      <div
-                        class="slds-col slds-size_1-of-2 slds-medium-size_1-of-3"
-                      >
-                        <lightning-input
-                          type="number"
-                          label="Max Activities to Fetch"
-                          value={activityCount}
-                          onchange={handleActivityCountChange}
-                          min="1"
-                          max="100"
-                        ></lightning-input>
-                      </div>
+                        <lightning-icon
+                          icon-name="utility:filterList"
+                          size="x-small"
+                          class="slds-var-m-right_x-small aml-icon-accent"
+                        ></lightning-icon>
+                        Analysis Scope & Parameters
+                      </span>
+                    </div>
+                    <div
+                      class="slds-col slds-size_1-of-2 slds-medium-size_1-of-3 slds-var-p-right_small"
+                    >
+                      <lightning-input
+                        type="number"
+                        label="Years to Analyze"
+                        value={activityYears}
+                        onchange={handleActivityYearsChange}
+                        min="1"
+                        max="20"
+                      ></lightning-input>
+                    </div>
+                    <div
+                      class="slds-col slds-size_1-of-2 slds-medium-size_1-of-3"
+                    >
+                      <lightning-input
+                        type="number"
+                        label="Max Activities to Fetch"
+                        value={activityCount}
+                        onchange={handleActivityCountChange}
+                        min="1"
+                        max="100"
+                      ></lightning-input>
                     </div>
                   </div>
-                </template>
+                </div>
+              </template>
 
-                <!-- STATE 1: IDLE (Awaiting Execution) -->
-                <template lwc:if={tab.isIdle}>
-                  <div
-                    class="aml-empty-state slds-box slds-text-align_center slds-var-p-around_large fade-in"
+              <!-- STATE 1: IDLE (Awaiting Execution) -->
+              <template lwc:if={tab.isIdle}>
+                <div
+                  class="aml-empty-state slds-box slds-text-align_center slds-var-p-around_large fade-in"
+                >
+                  <div class="aml-empty-state__icon slds-var-m-bottom_medium">
+                    <lightning-icon
+                      icon-name={tab.emptyStateIcon}
+                      size="medium"
+                    ></lightning-icon>
+                  </div>
+                  <h2
+                    class="slds-text-heading_small slds-text-title_bold slds-var-m-bottom_x-small"
                   >
-                    <div class="aml-empty-state__icon slds-var-m-bottom_medium">
-                      <lightning-icon
-                        icon-name={tab.emptyStateIcon}
-                        size="medium"
-                      ></lightning-icon>
-                    </div>
-                    <h2
-                      class="slds-text-heading_small slds-text-title_bold slds-var-m-bottom_x-small"
+                    {tab.emptyStateTitle}
+                  </h2>
+                  <p
+                    class="aml-empty-state__desc slds-text-color_weak slds-var-m-bottom_medium"
+                  >
+                    {tab.emptyStateDesc}
+                  </p>
+                  <ul
+                    class="aml-empty-state__list slds-var-m-bottom_large slds-text-align_left"
+                  >
+                    <template
+                      for:each={tab.emptyStateBullets}
+                      for:item="bullet"
                     >
-                      {tab.emptyStateTitle}
-                    </h2>
-                    <p
-                      class="aml-empty-state__desc slds-text-color_weak slds-var-m-bottom_medium"
-                    >
-                      {tab.emptyStateDesc}
-                    </p>
-                    <ul
-                      class="aml-empty-state__list slds-var-m-bottom_large slds-text-align_left"
-                    >
-                      <template
-                        for:each={tab.emptyStateBullets}
-                        for:item="bullet"
+                      <li
+                        key={bullet.id}
+                        class="aml-empty-state__item slds-var-m-bottom_xx-small"
                       >
-                        <li
-                          key={bullet.id}
-                          class="aml-empty-state__item slds-var-m-bottom_xx-small"
-                        >
-                          <lightning-icon
-                            icon-name="utility:success"
-                            size="xx-small"
-                            class="slds-var-m-right_x-small"
-                          ></lightning-icon>
-                          {bullet.text}
-                        </li>
+                        <lightning-icon
+                          icon-name="utility:success"
+                          size="xx-small"
+                          class="slds-var-m-right_x-small"
+                        ></lightning-icon>
+                        {bullet.text}
+                      </li>
+                    </template>
+                  </ul>
+                  <div class="slds-var-m-top_small">
+                    <lightning-button
+                      variant="brand"
+                      label="Generate Insight"
+                      icon-name="utility:magicwand"
+                      data-id={tab.id}
+                      onclick={handleRunSingle}
+                    ></lightning-button>
+                  </div>
+
+                  <!-- Risk Tab Dependencies -->
+                  <template lwc:if={tab.isRiskTab}>
+                    <div class="aml-dep-grid slds-var-m-top_medium">
+                      <p class="aml-dep-title">Dependencies</p>
+                      <template for:each={riskDependencies} for:item="dep">
+                        <div key={dep.id} class="aml-dep-item">
+                          <span class={dep.dotClass}></span>
+                          <span class="aml-dep-label">{dep.label}</span>
+                          <span class="aml-dep-status">{dep.statusLabel}</span>
+                        </div>
                       </template>
-                    </ul>
-                    <div class="slds-var-m-top_small">
+                    </div>
+                  </template>
+                </div>
+              </template>
+
+              <!-- STATE 2: PENDING (Waiting in Batch Queue) -->
+              <template lwc:elseif={tab.isPending}>
+                <div
+                  class="aml-empty-state aml-empty-state_pending slds-box slds-text-align_center slds-var-p-around_large fade-in"
+                >
+                  <!-- Dancing Greyscale Bot Animation -->
+                  <div class="slds-var-m-bottom_medium ai-pending-wrapper">
+                    <lightning-icon
+                      icon-name="standard:bot"
+                      size="medium"
+                    ></lightning-icon>
+                  </div>
+                  <h2
+                    class="slds-text-heading_small slds-text-title_bold slds-text-color_weak"
+                  >
+                    Waiting in Execution Queue
+                  </h2>
+                  <p
+                    class="aml-empty-state__desc slds-text-color_weak slds-var-m-top_xx-small"
+                  >
+                    Agentforce will begin analyzing this section shortly.
+                  </p>
+                </div>
+              </template>
+
+              <!-- STATE 3 & 4: LOADING / LOADED -->
+              <template lwc:else>
+                <div class="active-render-wrapper">
+                  <!-- LOADING SKELETON (Shows active AI processing) -->
+                  <template lwc:if={tab.isLoading}>
+                    <div
+                      class="ai-processing-container slds-var-m-bottom_medium"
+                    >
+                      <div
+                        class="ai-processing-header slds-media slds-media_center"
+                      >
+                        <div class="slds-media__figure">
+                          <div class="ai-bot-pulse">
+                            <lightning-icon
+                              icon-name="standard:bot"
+                              size="medium"
+                            ></lightning-icon>
+                          </div>
+                        </div>
+                        <div
+                          class="slds-media__body slds-var-m-left_small"
+                          style="width: 100%"
+                        >
+                          <div
+                            class="slds-grid slds-grid_align-spread slds-media_center slds-var-m-bottom_xx-small"
+                          >
+                            <p
+                              class="ai-processing-text"
+                              style="margin-bottom: 0"
+                            >
+                              {tab.proStatusText}
+                            </p>
+                            <template lwc:if={tab.waitLabel}>
+                              <p class="ai-processing-wait" role="status">
+                                {tab.waitLabel}
+                              </p>
+                            </template>
+                            <div
+                              class="slds-grid slds-grid_vertical-align-center"
+                            >
+                              <!-- Displays active Pro Mode Validation details -->
+                              <template lwc:if={tab.showProBadge}>
+                                <div class="aml-pro-badge">
+                                  <lightning-icon
+                                    icon-name="utility:sync"
+                                    size="xx-small"
+                                    class="slds-var-m-right_xx-small aml-pro-badge__icon"
+                                  ></lightning-icon>
+                                  PRO ENGINE ({tab.executedRuns}x)
+                                </div>
+                              </template>
+                              <!-- Manual Halt Button -->
+                              <lightning-button
+                                variant="destructive-text"
+                                label="Stop"
+                                icon-name="utility:close"
+                                data-id={tab.id}
+                                onclick={handleAbort}
+                              ></lightning-button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="ai-skeleton-body">
+                        <div
+                          class="aml-dot-loader"
+                          role="status"
+                          aria-live="polite"
+                        >
+                          <span class="aml-dot-loader__label"
+                            >Processing data</span
+                          >
+                          <div class="aml-dot-loader__track">
+                            <span class="aml-dot-loader__dot"></span>
+                            <span class="aml-dot-loader__dot"></span>
+                            <span class="aml-dot-loader__dot"></span>
+                            <span class="aml-dot-loader__dot"></span>
+                            <span class="aml-dot-loader__dot"></span>
+                            <span class="aml-dot-loader__dot"></span>
+                            <span class="aml-dot-loader__dot"></span>
+                            <span class="aml-dot-loader__dot"></span>
+                            <span class="aml-dot-loader__dot"></span>
+                            <span class="aml-dot-loader__dot"></span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </template>
+
+                  <!-- LOADED CONTENT PAYLOAD -->
+                  <template lwc:if={tab.hasError}>
+                    <div
+                      class="aml-empty-state aml-empty-state_error slds-box slds-text-align_center slds-var-p-around_large fade-in"
+                      role="alert"
+                    >
+                      <div
+                        class="aml-empty-state__icon slds-var-m-bottom_medium"
+                      >
+                        <lightning-icon
+                          icon-name="utility:error"
+                          variant="error"
+                          size="small"
+                        ></lightning-icon>
+                      </div>
+                      <h2
+                        class="slds-text-heading_small slds-text-title_bold slds-var-m-bottom_x-small"
+                      >
+                        {tab.label} could not be generated
+                      </h2>
+                      <p
+                        class="aml-empty-state__desc slds-var-m-bottom_x-small"
+                      >
+                        {tab.errorMessage}
+                      </p>
+                      <p
+                        class="aml-empty-state__desc slds-text-color_weak slds-var-m-bottom_medium"
+                      >
+                        Save and Draft Case stay locked until this section
+                        completes.
+                      </p>
                       <lightning-button
                         variant="brand"
-                        label="Generate Insight"
-                        icon-name="utility:magicwand"
+                        label="Try Again"
+                        icon-name="utility:refresh"
                         data-id={tab.id}
                         onclick={handleRunSingle}
                       ></lightning-button>
                     </div>
-
-                    <!-- Risk Tab Dependencies -->
-                    <template lwc:if={tab.isRiskTab}>
-                      <div class="aml-dep-grid slds-var-m-top_medium">
-                        <p
-                          style="
-                            font-size: 0.78rem;
-                            font-weight: 700;
-                            color: var(--text-muted);
-                            margin-bottom: 8px;
-                            text-transform: uppercase;
-                            letter-spacing: 0.5px;
-                          "
-                        >
-                          Dependencies
-                        </p>
-                        <template for:each={riskDependencies} for:item="dep">
-                          <div key={dep.id} class="aml-dep-item">
-                            <span class={dep.dotClass}></span>
-                            <span
-                              style="
-                                font-size: 0.82rem;
-                                color: var(--text-main);
-                              "
-                              >{dep.label}</span
-                            >
-                            <span
-                              style="
-                                font-size: 0.75rem;
-                                color: var(--text-muted);
-                                margin-left: auto;
-                              "
-                              >{dep.statusLabel}</span
-                            >
-                          </div>
-                        </template>
-                      </div>
-                    </template>
-                  </div>
-                </template>
-
-                <!-- STATE 2: PENDING (Waiting in Batch Queue) -->
-                <template lwc:elseif={tab.isPending}>
-                  <div
-                    class="aml-empty-state aml-empty-state_pending slds-box slds-text-align_center slds-var-p-around_large fade-in"
-                  >
-                    <!-- Dancing Greyscale Bot Animation -->
-                    <div class="slds-var-m-bottom_medium ai-pending-wrapper">
-                      <lightning-icon
-                        icon-name="standard:bot"
-                        size="medium"
-                      ></lightning-icon>
-                    </div>
-                    <h2
-                      class="slds-text-heading_small slds-text-title_bold slds-text-color_weak"
-                    >
-                      Waiting in Execution Queue
-                    </h2>
-                    <p
-                      class="aml-empty-state__desc slds-text-color_weak slds-var-m-top_xx-small"
-                    >
-                      Agentforce will begin analyzing this section shortly.
-                    </p>
-                  </div>
-                </template>
-
-                <!-- STATE 3 & 4: LOADING / LOADED -->
-                <template lwc:else>
-                  <div class="active-render-wrapper">
-                    <!-- LOADING SKELETON (Shows active AI processing) -->
-                    <template lwc:if={tab.isLoading}>
+                  </template>
+                  <template lwc:if={tab.hasContent}>
+                    <div class={tab.contentClass}>
+                      <!-- Section Header & Model Validation Badge -->
                       <div
-                        class="ai-processing-container slds-var-m-bottom_medium"
+                        class="slds-grid slds-grid_align-spread slds-media_center slds-var-m-bottom_medium slds-var-p-bottom_small aml-content-header"
                       >
-                        <div
-                          class="ai-processing-header slds-media slds-media_center"
-                        >
+                        <div class="slds-media slds-media_center">
                           <div class="slds-media__figure">
-                            <div class="ai-bot-pulse">
-                              <lightning-icon
-                                icon-name="standard:bot"
-                                size="medium"
-                              ></lightning-icon>
-                            </div>
-                          </div>
-                          <div
-                            class="slds-media__body slds-var-m-left_small"
-                            style="width: 100%"
-                          >
-                            <div
-                              class="slds-grid slds-grid_align-spread slds-media_center slds-var-m-bottom_xx-small"
-                            >
-                              <p
-                                class="ai-processing-text"
-                                style="margin-bottom: 0"
-                              >
-                                {tab.proStatusText}
-                              </p>
-                              <template lwc:if={tab.waitLabel}>
-                                <p class="ai-processing-wait" role="status">
-                                  {tab.waitLabel}
-                                </p>
-                              </template>
-                              <div
-                                class="slds-grid slds-grid_vertical-align-center"
-                              >
-                                <!-- Displays active Pro Mode Validation details -->
-                                <template lwc:if={tab.showProBadge}>
-                                  <div
-                                    style="
-                                      background: linear-gradient(
-                                        90deg,
-                                        #e6f4ea,
-                                        #d1e8d5
-                                      );
-                                      color: #1a5c31;
-                                      padding: 2px 8px;
-                                      border-radius: 50px;
-                                      font-size: 0.65rem;
-                                      font-weight: 700;
-                                      border: 1px solid #c3e6cb;
-                                      animation: pulse-opacity 1s infinite
-                                        alternate;
-                                      margin-right: 12px;
-                                    "
-                                  >
-                                    <lightning-icon
-                                      icon-name="utility:sync"
-                                      size="xx-small"
-                                      class="slds-var-m-right_xx-small"
-                                      style="
-                                        --sds-c-icon-color-foreground-default: #1a5c31;
-                                      "
-                                    ></lightning-icon>
-                                    PRO ENGINE ({tab.executedRuns}x)
-                                  </div>
-                                </template>
-                                <!-- Manual Halt Button -->
-                                <lightning-button
-                                  variant="destructive-text"
-                                  label="Stop"
-                                  icon-name="utility:close"
-                                  data-id={tab.id}
-                                  onclick={handleAbort}
-                                ></lightning-button>
-                              </div>
-                            </div>
-                            <!-- Internal Simulator Progress Bar -->
-                            <lightning-progress-bar
-                              value={tab.progress}
+                            <lightning-icon
+                              icon-name={tab.icon}
                               size="small"
-                            ></lightning-progress-bar>
+                              class="aml-icon-accent"
+                            ></lightning-icon>
+                          </div>
+                          <div class="slds-media__body">
+                            <h2
+                              class="slds-text-heading_small slds-text-title_bold aml-content-title"
+                            >
+                              {tab.label} Output
+                            </h2>
                           </div>
                         </div>
-                        <div
-                          class="ai-skeleton-body"
-                          style="
-                            position: relative;
-                            overflow: hidden;
-                            padding-top: 12px;
-                            margin-top: 16px;
-                            min-height: 120px;
-                          "
-                        >
-                          <div class="laser-scanner"></div>
-                          <div class="skeleton-row w-40 skeleton-title"></div>
-                          <div class="skeleton-row w-100"></div>
-                          <div class="skeleton-row w-90"></div>
-                          <div class="skeleton-row w-80"></div>
-                          <div class="skeleton-row w-60"></div>
-                        </div>
-                      </div>
-                    </template>
-
-                    <!-- LOADED CONTENT PAYLOAD -->
-                    <template lwc:if={tab.hasError}>
-                      <div
-                        class="aml-empty-state aml-empty-state_error slds-box slds-text-align_center slds-var-p-around_large fade-in"
-                        role="alert"
-                      >
-                        <div
-                          class="aml-empty-state__icon slds-var-m-bottom_medium"
-                        >
-                          <lightning-icon
-                            icon-name="utility:error"
-                            variant="error"
-                            size="small"
-                          ></lightning-icon>
-                        </div>
-                        <h2
-                          class="slds-text-heading_small slds-text-title_bold slds-var-m-bottom_x-small"
-                        >
-                          {tab.label} could not be generated
-                        </h2>
-                        <p
-                          class="aml-empty-state__desc slds-var-m-bottom_x-small"
-                        >
-                          {tab.errorMessage}
-                        </p>
-                        <p
-                          class="aml-empty-state__desc slds-text-color_weak slds-var-m-bottom_medium"
-                        >
-                          Save and Draft Case stay locked until this section
-                          completes.
-                        </p>
-                        <lightning-button
-                          variant="brand"
-                          label="Try Again"
-                          icon-name="utility:refresh"
-                          data-id={tab.id}
-                          onclick={handleRunSingle}
-                        ></lightning-button>
-                      </div>
-                    </template>
-                    <template lwc:if={tab.hasContent}>
-                      <div class={tab.contentClass}>
-                        <!-- Section Header & Model Validation Badge -->
-                        <div
-                          class="slds-grid slds-grid_align-spread slds-media_center slds-var-m-bottom_medium slds-var-p-bottom_small"
-                          style="border-bottom: 2px solid var(--border-color)"
-                        >
-                          <div class="slds-media slds-media_center">
-                            <div class="slds-media__figure">
+                        <div class="aml-meta-row">
+                          <template for:each={tab.metaBadges} for:item="badge">
+                            <span key={badge.key} class={badge.cssClass}>
                               <lightning-icon
-                                icon-name={tab.icon}
-                                size="small"
-                                style="
-                                  --sds-c-icon-color-foreground-default: var(
-                                    --brand-accent
-                                  );
-                                "
+                                icon-name={badge.icon}
+                                size="xx-small"
+                                class="slds-var-m-right_xx-small aml-meta-pill__icon"
                               ></lightning-icon>
-                            </div>
-                            <div class="slds-media__body">
-                              <h2
-                                class="slds-text-heading_small slds-text-title_bold"
-                                style="
-                                  color: var(--brand-dark);
-                                  font-size: 0.95rem;
-                                "
-                              >
-                                {tab.label} Output
-                              </h2>
-                            </div>
-                          </div>
-                          <div class="aml-meta-row">
-                            <template
-                              for:each={tab.metaBadges}
-                              for:item="badge"
-                            >
-                              <span key={badge.key} class={badge.cssClass}>
-                                <lightning-icon
-                                  icon-name={badge.icon}
-                                  size="xx-small"
-                                  class="slds-var-m-right_xx-small aml-meta-pill__icon"
-                                ></lightning-icon>
-                                {badge.label}
-                              </span>
-                            </template>
-                          </div>
+                              {badge.label}
+                            </span>
+                          </template>
                         </div>
+                      </div>
 
-                        <!-- RISK GAUGE (renders whenever a score exists, including 0) -->
-                        <template lwc:if={tab.hasRiskScore}>
-                          <div class="aml-gauge-row fade-in interactive-gauge">
-                            <button
-                              type="button"
-                              class="aml-gauge-button aml-gauge-trigger"
-                              onclick={handleOpenRiskModal}
-                              title="Click to view Scorecard Criteria"
-                              aria-label="View scorecard criteria"
-                            >
-                              <div class="gauge-wrapper">
-                                <svg viewBox="0 0 100 100">
-                                  <circle
-                                    cx="50"
-                                    cy="50"
-                                    r="40"
-                                    fill="none"
-                                    stroke-width="10"
-                                    style="stroke: var(--border-color)"
-                                  ></circle>
-                                  <circle
-                                    cx="50"
-                                    cy="50"
-                                    r="40"
-                                    fill="none"
-                                    stroke-width="10"
-                                    stroke-linecap="round"
-                                    transform="rotate(-90 50 50)"
-                                    style={tab.gaugeStyle}
-                                  ></circle>
-                                </svg>
-                                <div class="gauge-center">
-                                  <span
-                                    style={tab.riskColorStyle}
-                                    class="slds-text-heading_medium slds-text-title_bold"
-                                    >{tab.riskScore}</span
-                                  >
-                                </div>
-                              </div>
-                              <h3
-                                class="aml-gauge-label"
-                                style={tab.riskColorStyle}
-                              >
-                                <strong>{tab.riskLabel}</strong>
-                                <lightning-icon
-                                  icon-name="utility:info_alt"
-                                  size="xx-small"
-                                  class="slds-var-m-left_xx-small"
+                      <!-- RISK GAUGE (renders whenever a score exists, including 0) -->
+                      <template lwc:if={tab.hasRiskScore}>
+                        <div class="aml-gauge-row fade-in interactive-gauge">
+                          <button
+                            type="button"
+                            class="aml-gauge-button aml-gauge-trigger"
+                            onclick={handleOpenRiskModal}
+                            title="Click to view Scorecard Criteria"
+                            aria-label="View scorecard criteria"
+                          >
+                            <div class="gauge-wrapper">
+                              <svg viewBox="0 0 100 100">
+                                <circle
+                                  cx="50"
+                                  cy="50"
+                                  r="40"
+                                  fill="none"
+                                  stroke-width="10"
+                                  class="aml-gauge-track"
+                                ></circle>
+                                <circle
+                                  cx="50"
+                                  cy="50"
+                                  r="40"
+                                  fill="none"
+                                  stroke-width="10"
+                                  stroke-linecap="round"
+                                  transform="rotate(-90 50 50)"
+                                  style={tab.gaugeStyle}
+                                ></circle>
+                              </svg>
+                              <div class="gauge-center">
+                                <span
                                   style={tab.riskColorStyle}
-                                ></lightning-icon>
-                              </h3>
-                            </button>
+                                  class="slds-text-heading_medium slds-text-title_bold"
+                                  >{tab.riskScore}</span
+                                >
+                              </div>
+                            </div>
+                            <h3
+                              class="aml-gauge-label"
+                              style={tab.riskColorStyle}
+                            >
+                              <strong>{tab.riskLabel}</strong>
+                              <lightning-icon
+                                icon-name="utility:info_alt"
+                                size="xx-small"
+                                class="slds-var-m-left_xx-small"
+                                style={tab.riskColorStyle}
+                              ></lightning-icon>
+                            </h3>
+                          </button>
+                          <lightning-button
+                            variant="base"
+                            label="Override AI Score"
+                            icon-name="utility:edit"
+                            data-id={tab.id}
+                            onclick={handleOpenOverrideModal}
+                          ></lightning-button>
+                        </div>
+                      </template>
+
+                      <!-- Collapsible Sections -->
+                      <div class="selectable-content-area">
+                        <template lwc:if={tab.hasParsedSections}>
+                          <!-- Expand/Collapse All -->
+                          <div class="aml-section-toggle-all">
                             <lightning-button
                               variant="base"
-                              label="Override AI Score"
-                              icon-name="utility:edit"
+                              label={tab.toggleAllLabel}
                               data-id={tab.id}
-                              onclick={handleOpenOverrideModal}
+                              onclick={handleToggleAllSections}
                             ></lightning-button>
                           </div>
-                        </template>
-
-                        <!-- Collapsible Sections -->
-                        <div
-                          class="selectable-content-area"
-                          style="font-size: 0.8rem; line-height: 1.45"
-                        >
-                          <template lwc:if={tab.hasParsedSections}>
-                            <!-- Expand/Collapse All -->
-                            <div class="aml-section-toggle-all">
-                              <lightning-button
-                                variant="base"
-                                label={tab.toggleAllLabel}
-                                data-id={tab.id}
-                                onclick={handleToggleAllSections}
-                              ></lightning-button>
-                            </div>
-                            <template
-                              for:each={tab.parsedSections}
-                              for:item="section"
-                            >
-                              <div
-                                key={section.id}
-                                class="aml-section-accordion"
+                          <template
+                            for:each={tab.parsedSections}
+                            for:item="section"
+                          >
+                            <div key={section.id} class="aml-section-accordion">
+                              <button
+                                type="button"
+                                class="aml-section-header"
+                                data-section-id={section.id}
+                                onclick={handleToggleSection}
+                                aria-expanded={section.isExpanded}
                               >
-                                <button
-                                  type="button"
-                                  class="aml-section-header"
-                                  data-section-id={section.id}
-                                  onclick={handleToggleSection}
-                                  aria-expanded={section.isExpanded}
+                                <span class="aml-section-title"
+                                  >{section.header}</span
                                 >
-                                  <span
-                                    style="
-                                      font-weight: 700;
-                                      font-size: 0.88rem;
-                                      color: var(--brand-dark);
-                                    "
-                                    >{section.header}</span
-                                  >
-                                  <lightning-icon
-                                    icon-name="utility:chevrondown"
-                                    size="xx-small"
-                                    class={section.chevronClass}
-                                  ></lightning-icon>
-                                </button>
-                                <template lwc:if={section.isExpanded}>
-                                  <div class="aml-section-body fade-in">
-                                    <lightning-formatted-rich-text
-                                      value={section.bodyHtml}
-                                    ></lightning-formatted-rich-text>
-                                  </div>
-                                </template>
-                              </div>
-                            </template>
-                          </template>
-                          <template lwc:else>
-                            <!-- Fallback: render as single block if no headers found -->
-                            <lightning-formatted-rich-text
-                              value={tab.result}
-                            ></lightning-formatted-rich-text>
-                          </template>
-                        </div>
-
-                        <!-- Analyst Notes (Collapsible) -->
-                        <div class="aml-notes-area slds-var-m-top_medium">
-                          <button
-                            class="aml-notes-toggle"
-                            data-id={tab.id}
-                            onclick={toggleNoteExpand}
-                          >
-                            <lightning-icon
-                              icon-name="utility:note"
-                              size="xx-small"
-                              class="slds-var-m-right_xx-small"
-                            ></lightning-icon>
-                            {tab.noteToggleLabel}
-                            <template lwc:if={tab.noteText}>
-                              <span
-                                style="
-                                  width: 6px;
-                                  height: 6px;
-                                  border-radius: 50%;
-                                  background: var(--brand-accent);
-                                  display: inline-block;
-                                  margin-left: 6px;
-                                "
-                              ></span>
-                            </template>
-                          </button>
-                          <template lwc:if={tab.isNoteExpanded}>
-                            <lightning-textarea
-                              class="aml-notes-textarea fade-in"
-                              variant="label-hidden"
-                              label="Analyst notes"
-                              data-id={tab.id}
-                              value={tab.noteText}
-                              onchange={handleNoteChange}
-                              placeholder="Add analyst observations, follow-up items, or private notes..."
-                            ></lightning-textarea>
-                          </template>
-                        </div>
-
-                        <!-- AI AUDIT TRAIL (Reveals raw drafts fed into Consensus Judge) -->
-                        <template lwc:if={tab.showAuditTrail}>
-                          <div
-                            class="slds-box slds-var-m-top_large fade-in"
-                            style="
-                              background: var(--bg-subtle);
-                              border: 1px solid var(--border-color);
-                              border-radius: 8px;
-                            "
-                          >
-                            <h3
-                              class="slds-text-heading_small slds-var-m-bottom_medium"
-                              style="color: var(--brand-dark)"
-                            >
-                              <lightning-icon
-                                icon-name="utility:multi_select_checkbox"
-                                size="x-small"
-                                class="slds-var-m-right_x-small"
-                              ></lightning-icon>
-                              <strong>AI Audit Trail (Raw Drafts)</strong>
-                            </h3>
-                            <div class="slds-grid slds-wrap slds-gutters">
-                              <template for:each={tab.drafts} for:item="draft">
-                                <div
-                                  key={draft.id}
-                                  class="slds-col slds-size_1-of-1 slds-large-size_1-of-2 slds-var-m-bottom_medium"
-                                >
-                                  <div
-                                    class="slds-box"
-                                    style="
-                                      background: #ffffff;
-                                      max-height: 350px;
-                                      overflow-y: auto;
-                                      font-size: 0.8rem;
-                                    "
-                                  >
-                                    <strong
-                                      style="
-                                        color: #444;
-                                        border-bottom: 1px solid #eee;
-                                        display: block;
-                                        padding-bottom: 4px;
-                                        margin-bottom: 8px;
-                                        font-size: 0.85rem;
-                                      "
-                                      >{draft.title}</strong
-                                    >
-                                    <lightning-formatted-rich-text
-                                      value={draft.html}
-                                    ></lightning-formatted-rich-text>
-                                  </div>
+                                <lightning-icon
+                                  icon-name="utility:chevrondown"
+                                  size="xx-small"
+                                  class={section.chevronClass}
+                                ></lightning-icon>
+                              </button>
+                              <template lwc:if={section.isExpanded}>
+                                <div class="aml-section-body fade-in">
+                                  <lightning-formatted-rich-text
+                                    value={section.bodyHtml}
+                                  ></lightning-formatted-rich-text>
                                 </div>
                               </template>
                             </div>
-                          </div>
+                          </template>
                         </template>
+                        <template lwc:else>
+                          <!-- Fallback: render as single block if no headers found -->
+                          <lightning-formatted-rich-text
+                            value={tab.result}
+                          ></lightning-formatted-rich-text>
+                        </template>
+                      </div>
 
-                        <!-- FOOTER ACTIONS (Copy, Rerun, Saved Badge) -->
-                        <div
-                          class="modern-footer-actions slds-grid slds-grid_align-spread slds-var-m-top_medium slds-var-p-top_small"
-                          style="border-top: 1px solid var(--border-color)"
+                      <!-- Analyst Notes (Collapsible) -->
+                      <div class="aml-notes-area slds-var-m-top_medium">
+                        <button
+                          class="aml-notes-toggle"
+                          data-id={tab.id}
+                          onclick={toggleNoteExpand}
                         >
-                          <div>
-                            <!-- Audit trail toggle, copy, rerun -->
-                            <template lwc:if={tab.showProBadge}>
-                              <lightning-button
-                                class="slds-var-m-right_small"
-                                variant="base"
-                                label={tab.auditTrailLabel}
-                                icon-name="utility:preview"
-                                data-id={tab.id}
-                                onclick={toggleAuditTrail}
-                              ></lightning-button>
+                          <lightning-icon
+                            icon-name="utility:note"
+                            size="xx-small"
+                            class="slds-var-m-right_xx-small"
+                          ></lightning-icon>
+                          {tab.noteToggleLabel}
+                          <template lwc:if={tab.noteText}>
+                            <span class="aml-note-dot"></span>
+                          </template>
+                        </button>
+                        <template lwc:if={tab.isNoteExpanded}>
+                          <lightning-textarea
+                            class="aml-notes-textarea fade-in"
+                            variant="label-hidden"
+                            label="Analyst notes"
+                            data-id={tab.id}
+                            value={tab.noteText}
+                            onchange={handleNoteChange}
+                            placeholder="Add analyst observations, follow-up items, or private notes..."
+                          ></lightning-textarea>
+                        </template>
+                      </div>
+
+                      <!-- AI AUDIT TRAIL (Reveals raw drafts fed into Consensus Judge) -->
+                      <template lwc:if={tab.showAuditTrail}>
+                        <div
+                          class="slds-box slds-var-m-top_large fade-in aml-draft-box"
+                        >
+                          <h3
+                            class="slds-text-heading_small slds-var-m-bottom_medium aml-draft-title"
+                          >
+                            <lightning-icon
+                              icon-name="utility:multi_select_checkbox"
+                              size="x-small"
+                              class="slds-var-m-right_x-small"
+                            ></lightning-icon>
+                            <strong>AI Audit Trail (Raw Drafts)</strong>
+                          </h3>
+                          <div class="slds-grid slds-wrap slds-gutters">
+                            <template for:each={tab.drafts} for:item="draft">
+                              <div
+                                key={draft.id}
+                                class="slds-col slds-size_1-of-1 slds-large-size_1-of-2 slds-var-m-bottom_medium"
+                              >
+                                <div class="slds-box aml-draft-card">
+                                  <strong class="aml-draft-card__title"
+                                    >{draft.title}</strong
+                                  >
+                                  <lightning-formatted-rich-text
+                                    value={draft.html}
+                                  ></lightning-formatted-rich-text>
+                                </div>
+                              </div>
                             </template>
+                          </div>
+                        </div>
+                      </template>
+
+                      <!-- FOOTER ACTIONS (Copy, Rerun, Saved Badge) -->
+                      <div
+                        class="modern-footer-actions slds-grid slds-grid_align-spread slds-var-m-top_medium slds-var-p-top_small"
+                      >
+                        <div>
+                          <!-- Audit trail toggle, copy, rerun -->
+                          <template lwc:if={tab.showProBadge}>
                             <lightning-button
                               class="slds-var-m-right_small"
                               variant="base"
-                              label="Copy Snippet"
-                              icon-name="utility:copy"
+                              label={tab.auditTrailLabel}
+                              icon-name="utility:preview"
                               data-id={tab.id}
-                              onclick={handleCopyToClipboard}
+                              onclick={toggleAuditTrail}
                             ></lightning-button>
-                            <lightning-button
-                              variant="base"
-                              label="Rerun Insight"
-                              icon-name="utility:refresh"
-                              data-id={tab.id}
-                              disabled={tab.isLoading}
-                              onclick={handleRunSingle}
-                            ></lightning-button>
-                          </div>
+                          </template>
+                          <lightning-button
+                            class="slds-var-m-right_small"
+                            variant="base"
+                            label="Copy Snippet"
+                            icon-name="utility:copy"
+                            data-id={tab.id}
+                            onclick={handleCopyToClipboard}
+                          ></lightning-button>
+                          <lightning-button
+                            variant="base"
+                            label="Rerun Insight"
+                            icon-name="utility:refresh"
+                            data-id={tab.id}
+                            disabled={tab.isLoading}
+                            onclick={handleRunSingle}
+                          ></lightning-button>
                         </div>
                       </div>
-                    </template>
-                  </div>
-                </template>
-              </div>
-            </template>
-          </div>
-        </template>
+                    </div>
+                  </template>
+                </div>
+              </template>
+            </div>
+          </template>
+        </div>
       </div>
     </div>
   </div>
@@ -1296,7 +980,6 @@
       aria-modal="true"
       aria-labelledby="amlOverrideTitle"
       class="slds-modal slds-fade-in-open slds-modal_small"
-      style="z-index: 1000001"
     >
       <div class="slds-modal__container" style="max-width: 450px">
         <header
@@ -1304,7 +987,6 @@
           style="
             background: #fff5f5;
             border-bottom: 2px solid var(--danger-red);
-            border-radius: 12px 12px 0 0;
           "
         >
           <lightning-button-icon
@@ -1354,7 +1036,7 @@
             placeholder="Why are you changing the AI's calculation?"
           ></lightning-textarea>
         </div>
-        <footer class="slds-modal__footer" style="border-radius: 0 0 12px 12px">
+        <footer class="slds-modal__footer">
           <lightning-button
             class="slds-var-m-right_x-small"
             variant="neutral"
@@ -1369,10 +1051,7 @@
         </footer>
       </div>
     </section>
-    <div
-      class="slds-backdrop slds-backdrop_open"
-      style="z-index: 1000000"
-    ></div>
+    <div class="slds-backdrop slds-backdrop_open"></div>
   </template>
 
   <!-- 2. RISK GAUGE EXPLANATION MODAL -->
@@ -1383,7 +1062,6 @@
       aria-modal="true"
       aria-labelledby="amlRiskMatrixTitle"
       class="slds-modal slds-fade-in-open slds-modal_small"
-      style="z-index: 1000001"
     >
       <div class="slds-modal__container">
         <header
@@ -1391,7 +1069,6 @@
           style="
             background: var(--bg-subtle);
             border-bottom: 1px solid var(--border-color);
-            border-radius: 12px 12px 0 0;
           "
         >
           <lightning-button-icon
@@ -1408,7 +1085,7 @@
             class="slds-text-heading_medium slds-text-title_bold"
             style="color: var(--brand-dark); font-size: 1rem"
           >
-            Formue Compliance Matrix Logic
+            {riskMatrixTitle}
           </h2>
         </header>
         <div
@@ -1451,7 +1128,7 @@
             🟢 70–100: Standard Validation
           </div>
         </div>
-        <footer class="slds-modal__footer" style="border-radius: 0 0 12px 12px">
+        <footer class="slds-modal__footer">
           <lightning-button
             variant="brand"
             label="Close Matrix"
@@ -1460,10 +1137,7 @@
         </footer>
       </div>
     </section>
-    <div
-      class="slds-backdrop slds-backdrop_open"
-      style="z-index: 1000000"
-    ></div>
+    <div class="slds-backdrop slds-backdrop_open"></div>
   </template>
 
   <!-- 3. DRAFT CASE MODAL -->
@@ -1474,10 +1148,9 @@
       aria-modal="true"
       aria-labelledby="amlCaseTitle"
       class="slds-modal slds-fade-in-open slds-modal_large"
-      style="z-index: 1000001"
     >
       <div class="slds-modal__container" style="max-width: 800px">
-        <header class="slds-modal__header" style="border-radius: 12px 12px 0 0">
+        <header class="slds-modal__header">
           <lightning-button-icon
             class="slds-modal__close"
             icon-name="utility:close"
@@ -1533,7 +1206,7 @@
             ></lightning-textarea>
           </template>
         </div>
-        <footer class="slds-modal__footer" style="border-radius: 0 0 12px 12px">
+        <footer class="slds-modal__footer">
           <lightning-button
             class="slds-var-m-right_x-small"
             variant="neutral"
@@ -1549,10 +1222,7 @@
         </footer>
       </div>
     </section>
-    <div
-      class="slds-backdrop slds-backdrop_open"
-      style="z-index: 1000000"
-    ></div>
+    <div class="slds-backdrop slds-backdrop_open"></div>
   </template>
 
   <!-- 4. SAVE DATA MODAL (Enhanced with Create/Update toggle) -->
@@ -1563,10 +1233,9 @@
       aria-modal="true"
       aria-labelledby="amlSaveTitle"
       class="slds-modal slds-fade-in-open"
-      style="z-index: 1000001"
     >
       <div class="slds-modal__container" style="max-width: 500px">
-        <header class="slds-modal__header" style="border-radius: 12px 12px 0 0">
+        <header class="slds-modal__header">
           <lightning-button-icon
             class="slds-modal__close"
             icon-name="utility:close"
@@ -1626,34 +1295,14 @@
 
             <!-- Unreviewed warning -->
             <template lwc:if={hasUnreviewedTabs}>
-              <div
-                style="
-                  background: #fffbeb;
-                  border: 1px solid #fde68a;
-                  border-radius: var(--radius-sm);
-                  padding: 10px 12px;
-                  font-size: 0.82rem;
-                  margin-bottom: 12px;
-                "
-              >
-                <div
-                  style="
-                    display: flex;
-                    align-items: center;
-                    gap: 8px;
-                    margin-bottom: 8px;
-                  "
-                >
+              <div class="aml-warn-box">
+                <div class="aml-warn-row">
                   <lightning-icon
                     icon-name="utility:warning"
                     size="xx-small"
-                    style="
-                      --sds-c-icon-color-foreground-default: var(
-                        --warning-amber
-                      );
-                    "
+                    class="aml-icon-warning"
                   ></lightning-icon>
-                  <span style="color: #92400e"
+                  <span class="aml-warn-text"
                     ><strong>{unreviewedCount} tab(s)</strong> have not been
                     reviewed yet.</span
                   >
@@ -1693,7 +1342,7 @@
             </div>
           </template>
         </div>
-        <footer class="slds-modal__footer" style="border-radius: 0 0 12px 12px">
+        <footer class="slds-modal__footer">
           <lightning-button
             class="slds-var-m-right_x-small"
             variant="neutral"
@@ -1710,10 +1359,7 @@
         </footer>
       </div>
     </section>
-    <div
-      class="slds-backdrop slds-backdrop_open"
-      style="z-index: 1000000"
-    ></div>
+    <div class="slds-backdrop slds-backdrop_open"></div>
   </template>
 
   <!-- 5. SETTINGS / CONFIGURATION MODAL -->
@@ -1724,13 +1370,11 @@
       aria-modal="true"
       aria-labelledby="amlSettingsTitle"
       class="slds-modal slds-fade-in-open slds-modal_small"
-      style="z-index: 1000001"
     >
       <div class="slds-modal__container">
         <header
           class="slds-modal__header"
           style="
-            border-radius: 12px 12px 0 0;
             background: var(--bg-subtle);
             border-bottom: 1px solid var(--border-color);
           "
@@ -1756,12 +1400,13 @@
           class="slds-modal__content slds-var-p-around_large"
           style="min-height: 300px; background: #ffffff"
         >
-          <!-- Global Batch Strategy Toggle (Parallel vs Sequential) -->
+          <!-- Execution strategy: one setting governs both Run All ordering
+               and Pro multi-pass ordering. -->
           <h3
             class="slds-text-heading_small slds-text-title_bold slds-var-m-bottom_small"
             style="color: var(--brand-dark); font-size: 0.95rem"
           >
-            Global Batch Strategy (Run All)
+            Execution Strategy
           </h3>
           <div
             class="slds-grid slds-gutters slds-var-m-bottom_large slds-var-p-bottom_medium"
@@ -1788,7 +1433,7 @@
                       class="slds-text-body_small slds-text-color_weak"
                       style="line-height: 1.2; font-size: 0.75rem"
                     >
-                      Executes sections simultaneously.
+                      Runs sections and Pro passes simultaneously.
                     </p>
                   </div>
                 </div>
@@ -1817,7 +1462,8 @@
                       class="slds-text-body_small slds-text-color_weak"
                       style="line-height: 1.2; font-size: 0.75rem"
                     >
-                      Executes sections one by one to avoid rate limits.
+                      Runs sections and Pro passes one at a time to avoid rate
+                      limits.
                     </p>
                   </div>
                 </div>
@@ -1935,74 +1581,6 @@
                 </div>
               </div>
             </div>
-            <h3
-              class="slds-text-heading_small slds-text-title_bold slds-var-m-bottom_small"
-              style="color: var(--brand-accent); font-size: 0.9rem"
-            >
-              Pro Mode Multi-Pass Execution Style
-            </h3>
-            <div class="slds-grid slds-gutters">
-              <div class="slds-col slds-size_1-of-2">
-                <button
-                  type="button"
-                  class={parallelModeClass}
-                  data-mode="parallel"
-                  onclick={handleExecutionModeChange}
-                  aria-pressed={isProParallel}
-                >
-                  <div class="slds-media slds-media_center">
-                    <div class="slds-media__figure">
-                      <lightning-icon
-                        icon-name="utility:macros"
-                        size="small"
-                      ></lightning-icon>
-                    </div>
-                    <div class="slds-media__body">
-                      <strong style="font-size: 0.85rem"
-                        >Parallel (Speed)</strong
-                      >
-                      <p
-                        class="slds-text-body_small slds-text-color_weak"
-                        style="line-height: 1.2; font-size: 0.75rem"
-                      >
-                        Executes simultaneously. Fastest, but higher risk of
-                        rate limits.
-                      </p>
-                    </div>
-                  </div>
-                </button>
-              </div>
-              <div class="slds-col slds-size_1-of-2">
-                <button
-                  type="button"
-                  class={serialModeClass}
-                  data-mode="serial"
-                  onclick={handleExecutionModeChange}
-                  aria-pressed={isProSerial}
-                >
-                  <div class="slds-media slds-media_center">
-                    <div class="slds-media__figure">
-                      <lightning-icon
-                        icon-name="utility:sort"
-                        size="small"
-                      ></lightning-icon>
-                    </div>
-                    <div class="slds-media__body">
-                      <strong style="font-size: 0.85rem"
-                        >Serial (Stability)</strong
-                      >
-                      <p
-                        class="slds-text-body_small slds-text-color_weak"
-                        style="line-height: 1.2; font-size: 0.75rem"
-                      >
-                        Executes sequentially. Slower, but protects org token
-                        limits.
-                      </p>
-                    </div>
-                  </div>
-                </button>
-              </div>
-            </div>
           </template>
           <template lwc:else>
             <div
@@ -2020,10 +1598,7 @@
             </div>
           </template>
         </div>
-        <footer
-          class="slds-modal__footer"
-          style="border-radius: 0 0 12px 12px; background: var(--bg-subtle)"
-        >
+        <footer class="slds-modal__footer" style="background: var(--bg-subtle)">
           <lightning-button
             variant="brand"
             label="Apply &amp; Close"
@@ -2032,9 +1607,6 @@
         </footer>
       </div>
     </section>
-    <div
-      class="slds-backdrop slds-backdrop_open"
-      style="z-index: 1000000"
-    ></div>
+    <div class="slds-backdrop slds-backdrop_open"></div>
   </template>
 </template>

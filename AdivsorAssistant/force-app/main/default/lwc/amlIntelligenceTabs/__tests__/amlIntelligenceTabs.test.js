@@ -248,6 +248,39 @@ describe("modals", () => {
   });
 });
 
+// ---------------------------------------------------------------------------
+// A2: the two execution-mode toggles (batch "Run All" strategy + Pro
+// multi-pass strategy) collapse into one "Execution Strategy" control that
+// drives both. The Settings modal must now carry exactly one parallel/serial
+// pair, and no separate Pro execution-style section.
+// ---------------------------------------------------------------------------
+describe("execution strategy (A2)", () => {
+  it("renders a single execution-strategy control pair in settings", async () => {
+    const el = await mount();
+    await openSettings(el);
+    expect(qa(el, '[data-mode="parallel"]')).toHaveLength(1);
+    expect(qa(el, '[data-mode="serial"]')).toHaveLength(1);
+  });
+
+  it("no longer shows a separate Pro multi-pass execution-style section", async () => {
+    const el = await mount();
+    await openSettings(el);
+    // Turn Pro mode on so the advanced section renders. handleModeChange
+    // reads event.target.checked.
+    const toggle = qa(el, "lightning-input").find(
+      (i) => i.label === "Pro Mode"
+    );
+    toggle.checked = true;
+    toggle.dispatchEvent(new CustomEvent("change"));
+    await flush();
+    expect(q(el, ".slds-modal__content").textContent).not.toContain(
+      "Pro Mode Multi-Pass Execution Style"
+    );
+    // Still just the one strategy pair even with Pro on.
+    expect(qa(el, '[data-mode="serial"]')).toHaveLength(1);
+  });
+});
+
 describe("header and toolbar (slice 3b)", () => {
   it("uses base components for every header and toolbar action", async () => {
     const el = await mount();
@@ -259,13 +292,26 @@ describe("header and toolbar (slice 3b)", () => {
     expect(q(el, "lightning-button-group")).not.toBeNull();
   });
 
-  it("folds the pinned/flagged counts into the button labels", async () => {
+  it("exposes Pins/Flags/Audit as tabs inside one Review workspace (A1)", async () => {
     const el = await mount();
     const labels = qa(el, "lightning-button").map((b) => b.label);
-    // No items pinned or flagged on a fresh mount, so no count suffix.
-    expect(labels).toContain("Pins");
-    expect(labels).toContain("Flags");
-    expect(labels).toContain("Audit Log");
+    expect(labels).toContain("Review");
+    // They are no longer three separate toolbar buttons.
+    expect(labels).not.toContain("Pins");
+    expect(labels).not.toContain("Flags");
+    expect(labels).not.toContain("Audit Log");
+
+    qa(el, "lightning-button")
+      .find((b) => b.label === "Review")
+      .click();
+    await flush();
+    // Counts fold into the tab labels (no suffix on a fresh mount).
+    const tabLabels = qa(el, ".aml-workspace-tab").map((t) =>
+      t.textContent.trim()
+    );
+    expect(tabLabels).toContain("Pins");
+    expect(tabLabels).toContain("Flags");
+    expect(tabLabels).toContain("Audit Log");
   });
 
   it("gives the icon-only header actions an accessible name", async () => {
@@ -273,7 +319,7 @@ describe("header and toolbar (slice 3b)", () => {
     const menu = q(el, "lightning-button-menu");
     expect(menu.alternativeText).toBe("More actions");
     const items = qa(el, "lightning-menu-item").map((i) => i.value);
-    expect(items).toEqual(["settings", "sound", "new"]);
+    expect(items).toEqual(["settings", "new"]);
   });
 });
 
@@ -346,9 +392,12 @@ describe("in-content actions (slice 3c)", () => {
   });
 });
 
-describe("progress (slice 4)", () => {
-  it("uses lightning-progress-bar for the per-tab simulator", async () => {
-    generateAMLSection.mockResolvedValue("result text");
+// A3: a single-tab run shows an honest indeterminate loading state (the
+// skeleton), NOT a fabricated per-tab percentage bar. The only progress bar in
+// the component now is the batch bar, which appears during Run All.
+describe("progress (A3 honest indeterminate)", () => {
+  it("shows the loading skeleton and no fake per-tab progress bar", async () => {
+    generateAMLSection.mockReturnValue(new Promise(() => {}));
     const el = await mount({ promptCoreSnapshot: "Prompt_Core" });
 
     qa(el, "lightning-button")
@@ -356,9 +405,9 @@ describe("progress (slice 4)", () => {
       .click();
     await flush();
 
-    expect(qa(el, "lightning-progress-bar").length).toBeGreaterThan(0);
-    expect(qa(el, ".progress-track")).toHaveLength(0);
-    expect(qa(el, ".ai-determinate-progress")).toHaveLength(0);
+    expect(q(el, ".ai-skeleton-body")).not.toBeNull();
+    // A single-tab run has no batch bar, so there is no progress bar at all.
+    expect(qa(el, "lightning-progress-bar")).toHaveLength(0);
   });
 });
 
@@ -500,9 +549,9 @@ describe("cancel (slice 2)", () => {
   it("stops dispatching further tabs in serial mode", async () => {
     generateAMLSection.mockImplementation(slowApex(5000));
     const el = await mount();
-    // The batch execution-mode toggle lives in the Settings modal. Two
-    // controls carry data-mode="serial"; the batch one comes first, the Pro
-    // execution-mode one second.
+    // The execution-strategy toggle lives in the Settings modal. After the
+    // A2 merge there is a single parallel/serial control (it drives both Run
+    // All ordering and Pro multi-pass), so [0] is that one control.
     await openSettings(el);
     qa(el, '[data-mode="serial"]')[0].click();
     await flush();
@@ -707,14 +756,15 @@ describe("wait feedback and a11y (slices 3 and 5)", () => {
     );
   });
 
-  it("keeps the progress simulator capped below 100 while waiting", async () => {
+  // A3: the batch bar reports settled sections, not a simulated ramp, so it
+  // honestly reads 0% while every section is still in flight.
+  it("reports 0% while nothing has settled, not a fabricated ramp", async () => {
     generateAMLSection.mockImplementation(slowApex(120000));
     const el = await startRun();
     await tick(60000, 60);
 
     const pct = Number(q(el, ".progress-percent").textContent.replace("%", ""));
-    expect(pct).toBeGreaterThan(0);
-    expect(pct).toBeLessThan(100);
+    expect(pct).toBe(0);
   });
 
   it("gives the status line a style rule instead of inline font sizes", async () => {
@@ -726,30 +776,6 @@ describe("wait feedback and a11y (slices 3 and 5)", () => {
     texts.forEach((n) => {
       expect(n.getAttribute("style") || "").not.toContain("font-size");
     });
-  });
-
-  it("announces the chat typing indicator to screen readers", async () => {
-    const el = await mount({ ...ALL_PROMPTS, flowApiNameChatQA: "Chat_Flow" });
-    qa(el, "lightning-button")
-      .find((b) => b.label === "Chat")
-      .click();
-    await flush();
-
-    const input = q(el, ".chat-input-area lightning-input");
-    expect(input).not.toBeNull();
-    // handleChatInputChange reads event.target.value, not event.detail.
-    input.value = "hello";
-    input.dispatchEvent(new CustomEvent("change"));
-    await flush();
-
-    generateAMLSection.mockImplementation(slowApex(60000));
-    q(el, ".chat-input-area lightning-button-icon").click();
-    await flush();
-
-    const dots = q(el, ".typing-indicator");
-    expect(dots).not.toBeNull();
-    expect(dots.getAttribute("aria-live")).toBe("polite");
-    expect(dots.textContent).toContain("Agentforce is typing");
   });
 });
 
@@ -795,10 +821,12 @@ describe("review findings", () => {
       .click();
     await tick(3000);
 
-    // The toolbar label carries a count ("Audit Log (2)").
+    // Open the Review workspace, then switch to its Audit tab.
     qa(el, "lightning-button")
-      .find((b) => b.label.startsWith("Audit Log"))
+      .find((b) => b.label === "Review")
       .click();
+    await flush();
+    q(el, '.aml-workspace-tab[data-tab="audit"]').click();
     await flush();
 
     const entries = qa(el, ".aml-audit-entry").map((e) => e.textContent);
@@ -807,18 +835,23 @@ describe("review findings", () => {
     expect(entries.join(" ")).toContain("analysis failed");
   });
 
-  // The stale rawResult is reachable through chat, which is NOT behind the
-  // allSectionsAnalyzed gate that locks Save and Draft Case.
-  it("never feeds a failed section's old text to the chat prompt", async () => {
+  // A failed rerun must clear the section's prior text so no dependent flow
+  // (Risk / Draft Case / Save) can pick up a stale result. Chat used to be the
+  // unguarded path that exposed this; with chat gone, assert the cleared state
+  // directly in the rendered section.
+  it("clears a section's old text when a rerun fails", async () => {
     generateAMLSection.mockResolvedValue("GOOD CORE TEXT");
-    const el = await mount({
-      promptCoreSnapshot: "Prompt_Core",
-      flowApiNameChatQA: "Chat_Flow"
-    });
+    const el = await mount({ promptCoreSnapshot: "Prompt_Core" });
     qa(el, "lightning-button")
       .find((b) => b.label === "Generate Insight")
       .click();
     await tick(3000);
+
+    const hasGoodText = () =>
+      qa(el, "lightning-formatted-rich-text").some(
+        (n) => n.value && n.value.includes("GOOD CORE TEXT")
+      );
+    expect(hasGoodText()).toBe(true);
 
     generateAMLSection.mockRejectedValue({ body: { message: "boom" } });
     qa(el, "lightning-button")
@@ -826,53 +859,7 @@ describe("review findings", () => {
       .click();
     await tick(3000);
 
-    generateAMLSection.mockReset();
-    generateAMLSection.mockResolvedValue("ANSWER");
-    qa(el, "lightning-button")
-      .find((b) => b.label === "Chat")
-      .click();
-    await flush();
-    const input = q(el, ".chat-input-area lightning-input");
-    input.value = "what happened?";
-    input.dispatchEvent(new CustomEvent("change"));
-    await flush();
-    q(el, ".chat-input-area lightning-button-icon").click();
-    await tick(2000);
-
-    const call = generateAMLSection.mock.calls[0];
-    expect(call).toBeDefined();
-    expect(call[0].additionalInputs.inputCoreSnapshot).not.toBe(
-      "GOOD CORE TEXT"
-    );
-  });
-
-  // splitLeftTab/splitRightTab resolve through unfiltered processedTabs. A tab
-  // that is rerun and fails has result === "", so the panel rendered a heading
-  // over an empty body, with a combobox value no longer present in its own
-  // options. Filtering on hasContent retires the panel instead.
-  it("does not leave a blank split panel when a compared tab fails", async () => {
-    generateAMLSection.mockResolvedValue("GOOD");
-    const el = await startRun();
-    await tick(8000, 30);
-
-    qa(el, "lightning-button")
-      .find((b) => b.label === "Split View")
-      .click();
-    await flush();
-    expect(qa(el, ".aml-split-panel").length).toBe(2);
-
-    // The split container replaces the tab pane, so the per-tab Rerun button
-    // is not rendered; Run All stays in the header.
-    generateAMLSection.mockRejectedValue({ body: { message: "boom" } });
-    qa(el, "lightning-button")
-      .find((b) => b.label === "Run All")
-      .click();
-    await tick(8000, 30);
-
-    // Every rendered split body must have content; none may be an empty shell.
-    qa(el, ".aml-split-panel lightning-formatted-rich-text").forEach((n) => {
-      expect(typeof n.value === "string" && n.value.length > 0).toBe(true);
-    });
+    expect(hasGoodText()).toBe(false);
   });
 });
 
@@ -909,60 +896,60 @@ describe("saved-record hydration", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Slice 1: only one context panel may be open at a time. Pins is a fixed
-// sidebar, but Flags and Audit sit in the page flow -- opening two of them
-// together used to push the analysis itself off-screen.
+// A1: Pins / Flags / Audit are consolidated into one in-flow "Review"
+// workspace with internal tabs, so at most one review surface is ever on
+// screen and only one toolbar button opens it.
 // ---------------------------------------------------------------------------
-describe("context panels", () => {
-  /** Click a toolbar button by its (count-bearing) label prefix. */
-  const openPanel = async (el, prefix) => {
+describe("review workspace", () => {
+  const openReview = async (el) => {
     qa(el, "lightning-button")
-      .find((b) => b.label && b.label.startsWith(prefix))
+      .find((b) => b.label === "Review")
       .click();
     await flush();
   };
+  const selectTab = async (el, tab) => {
+    q(el, `.aml-workspace-tab[data-tab="${tab}"]`).click();
+    await flush();
+  };
 
-  const PANELS = [
-    ["Pins", ".aml-pin-panel"],
-    ["Flags", ".aml-flag-panel"],
-    ["Audit Log", ".aml-audit-panel"]
-  ];
-
-  it.each(PANELS)(
-    "opens and closes the %s panel on its own",
-    async (label, selector) => {
-      const el = await mount();
-      await openPanel(el, label);
-      expect(q(el, selector)).not.toBeNull();
-      await openPanel(el, label);
-      expect(q(el, selector)).toBeNull();
-    }
-  );
-
-  it.each([
-    ["Pins", "Flags"],
-    ["Flags", "Audit Log"],
-    ["Audit Log", "Pins"]
-  ])("closes the %s panel when %s is opened", async (first, second) => {
+  it("opens and closes the workspace from the single Review button", async () => {
     const el = await mount();
-    const firstSel = PANELS.find((p) => p[0] === first)[1];
-    const secondSel = PANELS.find((p) => p[0] === second)[1];
-
-    await openPanel(el, first);
-    await openPanel(el, second);
-
-    expect(q(el, firstSel)).toBeNull();
-    expect(q(el, secondSel)).not.toBeNull();
+    expect(q(el, ".aml-workspace")).toBeNull();
+    await openReview(el);
+    expect(q(el, ".aml-workspace")).not.toBeNull();
+    await openReview(el);
+    expect(q(el, ".aml-workspace")).toBeNull();
   });
 
-  it("never renders more than one context panel at a time", async () => {
+  it("shows the Pins tab first", async () => {
     const el = await mount();
-    for (const [label] of PANELS) {
-      // eslint-disable-next-line no-await-in-loop
-      await openPanel(el, label);
-      const open = PANELS.filter(([, sel]) => q(el, sel) !== null);
-      expect(open).toHaveLength(1);
-    }
+    await openReview(el);
+    // Pin empty-state prompt proves the Pins tabpanel is the default.
+    expect(q(el, ".aml-pin-empty")).not.toBeNull();
+    expect(q(el, ".aml-audit-scroll")).toBeNull();
+  });
+
+  it.each([
+    ["flags", ".aml-panel-empty"],
+    ["audit", ".aml-audit-scroll"],
+    ["pins", ".aml-pin-empty"]
+  ])("renders only the %s tabpanel when selected", async (tab, selector) => {
+    const el = await mount();
+    await openReview(el);
+    await selectTab(el, tab);
+    expect(q(el, selector)).not.toBeNull();
+    // Exactly one tabpanel is ever in the DOM.
+    expect(qa(el, ".aml-workspace-body")).toHaveLength(1);
+  });
+
+  it("marks the active tab with aria-selected", async () => {
+    const el = await mount();
+    await openReview(el);
+    await selectTab(el, "audit");
+    const auditTab = q(el, '.aml-workspace-tab[data-tab="audit"]');
+    const pinsTab = q(el, '.aml-workspace-tab[data-tab="pins"]');
+    expect(auditTab.getAttribute("aria-selected")).toBe("true");
+    expect(pinsTab.getAttribute("aria-selected")).toBe("false");
   });
 });
 
@@ -1239,8 +1226,8 @@ describe("user guide removal", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Slice 6: the header keeps Run All and Refresh; New, Model Settings and the
-// sound toggle move behind one overflow menu.
+// Slice 6: the header keeps Run All and Refresh; New and Model Settings move
+// behind one overflow menu.
 // ---------------------------------------------------------------------------
 describe("header overflow menu", () => {
   it("leaves only Run All, Refresh and the menu in the header", async () => {
@@ -1295,32 +1282,6 @@ describe("header overflow menu", () => {
     });
   });
 
-  it("flips the sound item and reflects it in the label and check", async () => {
-    const el = await mount();
-    const soundItem = () =>
-      qa(el, "lightning-menu-item").find((i) => i.value === "sound");
-    const before = soundItem().label;
-    expect(soundItem().checked).toBe(false); // sound ships off
-
-    q(el, "lightning-button-menu").dispatchEvent(
-      new CustomEvent("select", { detail: { value: "sound" } })
-    );
-    await flush();
-
-    expect(soundItem().label).not.toBe(before);
-    expect(soundItem().checked).toBe(true);
-  });
-
-  it("no longer renders a sound button in the toolbar", async () => {
-    const el = await mount();
-    const toolbar = q(el, ".aml-toolbar");
-    const titles = [...toolbar.querySelectorAll("lightning-button-icon")].map(
-      (b) => b.title
-    );
-    expect(titles).not.toContain("Sound On");
-    expect(titles).not.toContain("Sound Off");
-  });
-
   it("ignores an unknown menu value", async () => {
     const el = await mount();
     q(el, "lightning-button-menu").dispatchEvent(
@@ -1328,5 +1289,29 @@ describe("header overflow menu", () => {
     );
     await flush();
     expect(qa(el, ".slds-modal")).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Verdict summary: a post-run banner synthesizing reviewed count, flag count
+// and overall risk. Hidden until a run produces content.
+// ---------------------------------------------------------------------------
+describe("verdict summary", () => {
+  useFakeTimers();
+
+  it("is hidden before any run produces content", async () => {
+    const el = await mount();
+    expect(q(el, ".aml-verdict")).toBeNull();
+  });
+
+  it("summarizes the run once results are in", async () => {
+    generateAMLSection.mockResolvedValue("**A**\n* x");
+    const el = await startRun();
+    await tick(8000, 30);
+
+    const verdict = q(el, ".aml-verdict");
+    expect(verdict).not.toBeNull();
+    expect(verdict.textContent).toContain("sections reviewed");
+    expect(verdict.textContent).toMatch(/0 flags/);
   });
 });

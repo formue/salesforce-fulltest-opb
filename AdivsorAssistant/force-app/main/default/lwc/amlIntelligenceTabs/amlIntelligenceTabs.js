@@ -38,6 +38,8 @@ export default class AmlIntelligenceTabs extends LightningElement {
   @api flowApiNameConsensusJudge;
   @api flowApiNameCreateCase;
   @api flowApiNameSaveProfile;
+  // Retained for backward compatibility: existing Flow screens still bind this
+  // input. The chat feature it fed has been removed, so the value is unused.
   @api flowApiNameChatQA;
 
   // Legacy JSON inputs (kept for backward compatibility with existing Flows)
@@ -61,6 +63,10 @@ export default class AmlIntelligenceTabs extends LightningElement {
   @api fieldNotesRiskSummary = "Summary_Notes__c";
   @api fieldPinnedItems = "Pinned_Items__c";
   @api fieldFlaggedItems = "Flagged_Items__c";
+
+  // Brandable heading for the risk-score explanation modal. Kept configurable
+  // so the component carries no customer name in its markup.
+  @api riskMatrixTitle = "Compliance Matrix Logic";
 
   // ==========================================
   // STATE MANAGEMENT TRACKING VARIABLES
@@ -115,32 +121,16 @@ export default class AmlIntelligenceTabs extends LightningElement {
   @track flaggedItems = [];
   @track floatingAction = { show: false, top: 0, left: 0, text: "" }; // Positions the "Flag text" button
 
-  // Contextual Chat Assistant State
-  @track isChatOpen = false;
-  @track chatMessages = [
-    {
-      id: "init",
-      role: "bot",
-      text: "Hi! I am ready to answer any questions about the generated AML Analysis.",
-      isBot: true
-    }
-  ];
-  @track chatInputText = "";
-  @track isChatLoading = false;
-
   // Save/Load
   @track _analyzerRecords = [];
   @track _selectedAnalyzerId = "";
   @track _isLoadedFromSaved = false;
   @track _saveMode = "create";
 
-  // Flag management
-  @track _isFlagPanelOpen = false;
-
-  // Side-by-side
-  @track _isSplitView = false;
-  @track _splitLeftTabId = "";
-  @track _splitRightTabId = "";
+  // Review workspace — Pins / Flags / Audit consolidated into one panel with
+  // internal tabs, so the toolbar reads Run -> Review -> Act.
+  @track _isWorkspaceOpen = false;
+  @track _workspaceTab = "pins"; // "pins" | "flags" | "audit"
 
   // Analyst notes
   @track _analystNotes = {};
@@ -148,21 +138,16 @@ export default class AmlIntelligenceTabs extends LightningElement {
 
   // Pins
   @track _pinnedItems = [];
-  @track _isPinPanelOpen = false;
 
   // Collapsible sections
   @track _collapsedSections = {};
 
   // Audit log
   @track _auditLog = [];
-  @track _isAuditPanelOpen = false;
 
   // Feature: Tab review tracking (completion checklist)
   @track _reviewedTabs = {}; // { tabId: true } — set when analyst views tab for 3+ seconds
   _reviewTimers = {}; // { tabId: timeoutId } — pending review timers
-
-  // Feature: Sound notification on completion (off by default for a compliance context)
-  @track _soundEnabled = false;
 
   // ==========================================
   // LIFECYCLE HOOKS
@@ -557,6 +542,41 @@ export default class AmlIntelligenceTabs extends LightningElement {
     return Math.round(this.overallProgress);
   }
 
+  // Post-run verdict summary — synthesis of data already computed per tab.
+  get showVerdict() {
+    return this.totalContentTabs > 0 && !this.showOverallProgress;
+  }
+  get overallRiskScore() {
+    const scored = this.tabs.filter((t) => t.riskScore != null);
+    if (scored.length === 0) return null;
+    // Lower score = higher risk, so the worst (minimum) section sets the verdict.
+    return Math.min(...scored.map((t) => t.riskScore));
+  }
+  get verdictRiskLabel() {
+    const s = this.overallRiskScore;
+    if (s == null) return "Not scored";
+    if (s < 40) return "Critical risk";
+    if (s < 70) return "Moderate risk";
+    return "Standard";
+  }
+  get verdictPillClass() {
+    const s = this.overallRiskScore;
+    let modifier = "aml-verdict__pill_none";
+    if (s != null) {
+      modifier =
+        s < 40
+          ? "aml-verdict__pill_critical"
+          : s < 70
+            ? "aml-verdict__pill_moderate"
+            : "aml-verdict__pill_standard";
+    }
+    return `aml-verdict__pill ${modifier}`;
+  }
+  get verdictSummary() {
+    const flagWord = this.flaggedCount === 1 ? "flag" : "flags";
+    return `${this.reviewedTabCount} of ${this.totalContentTabs} sections reviewed · ${this.flaggedCount} ${flagWord}`;
+  }
+
   /**
    * Replaces the old static "Agentforce Batch Processing" title. Names the
    * section only in serial mode -- in the default parallel mode several tabs
@@ -600,16 +620,6 @@ export default class AmlIntelligenceTabs extends LightningElement {
   get isProMode() {
     return this.analysisMode === "pro";
   }
-  get parallelModeClass() {
-    return this.proSettings.executionMode === "parallel"
-      ? "execution-btn active"
-      : "execution-btn";
-  }
-  get serialModeClass() {
-    return this.proSettings.executionMode === "serial"
-      ? "execution-btn active"
-      : "execution-btn";
-  }
   get batchParallelModeClass() {
     return this.batchExecutionMode === "parallel"
       ? "execution-btn active"
@@ -619,12 +629,6 @@ export default class AmlIntelligenceTabs extends LightningElement {
     return this.batchExecutionMode === "serial"
       ? "execution-btn active"
       : "execution-btn";
-  }
-  get isProParallel() {
-    return this.proSettings.executionMode === "parallel";
-  }
-  get isProSerial() {
-    return this.proSettings.executionMode === "serial";
   }
   get isBatchParallel() {
     return this.batchExecutionMode === "parallel";
@@ -679,11 +683,30 @@ export default class AmlIntelligenceTabs extends LightningElement {
     return this._isLoadedFromSaved && !!this._selectedAnalyzerId;
   }
 
-  // Flags
-  get flagPanelClass() {
-    return this._isFlagPanelOpen
-      ? "aml-flag-panel aml-flag-panel-open"
-      : "aml-flag-panel";
+  // Review workspace tabs
+  get isWorkspacePins() {
+    return this._workspaceTab === "pins";
+  }
+  get isWorkspaceFlags() {
+    return this._workspaceTab === "flags";
+  }
+  get isWorkspaceAudit() {
+    return this._workspaceTab === "audit";
+  }
+  get workspacePinsTabClass() {
+    return this.isWorkspacePins
+      ? "aml-workspace-tab aml-workspace-tab_active"
+      : "aml-workspace-tab";
+  }
+  get workspaceFlagsTabClass() {
+    return this.isWorkspaceFlags
+      ? "aml-workspace-tab aml-workspace-tab_active"
+      : "aml-workspace-tab";
+  }
+  get workspaceAuditTabClass() {
+    return this.isWorkspaceAudit
+      ? "aml-workspace-tab aml-workspace-tab_active"
+      : "aml-workspace-tab";
   }
 
   // Pins
@@ -692,49 +715,6 @@ export default class AmlIntelligenceTabs extends LightningElement {
   }
   get pinnedCount() {
     return this._pinnedItems.length;
-  }
-
-  // Split view
-  get splitTabOptions() {
-    return this.tabs
-      .filter((t) => t.hasContent)
-      .map((t) => ({ label: t.label, value: t.id }));
-  }
-  // Per-side options that disable the tab already chosen on the other side, so the
-  // two panels can never show the same tab.
-  get splitLeftOptions() {
-    return this.tabs
-      .filter((t) => t.hasContent)
-      .map((t) => ({
-        label: t.label,
-        value: t.id,
-        disabled: t.id === this._splitRightTabId
-      }));
-  }
-  get splitRightOptions() {
-    return this.tabs
-      .filter((t) => t.hasContent)
-      .map((t) => ({
-        label: t.label,
-        value: t.id,
-        disabled: t.id === this._splitLeftTabId
-      }));
-  }
-  get splitLeftTab() {
-    // Only a tab with content is comparable. Without the filter a tab that is
-    // rerun and fails leaves a blank panel whose combobox value is no longer
-    // in its own options.
-    return this.processedTabs.find(
-      (t) => t.id === this._splitLeftTabId && t.hasContent
-    );
-  }
-  get splitRightTab() {
-    return this.processedTabs.find(
-      (t) => t.id === this._splitRightTabId && t.hasContent
-    );
-  }
-  get canSplitView() {
-    return this.tabs.filter((t) => t.hasContent).length >= 2;
   }
 
   // Comparison
@@ -858,45 +838,6 @@ export default class AmlIntelligenceTabs extends LightningElement {
     }, 3000);
   }
 
-  // Sound notification
-  toggleSound() {
-    this._soundEnabled = !this._soundEnabled;
-  }
-  get soundToggleIcon() {
-    return this._soundEnabled ? "utility:volume_high" : "utility:volume_off";
-  }
-  get isSoundEnabled() {
-    return this._soundEnabled;
-  }
-  get soundToggleLabel() {
-    return this._soundEnabled ? "Sound On" : "Sound Off";
-  }
-
-  _playCompletionSound() {
-    if (!this._soundEnabled) return;
-    try {
-      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      // Short pleasant "ding" — two ascending tones
-      const playTone = (freq, startTime, duration) => {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.type = "sine";
-        osc.frequency.value = freq;
-        gain.gain.setValueAtTime(0.15, startTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
-        osc.start(startTime);
-        osc.stop(startTime + duration);
-      };
-      const now = audioCtx.currentTime;
-      playTone(660, now, 0.15);
-      playTone(880, now + 0.12, 0.2);
-    } catch (e) {
-      /* AudioContext not available */
-    }
-  }
-
   // ==========================================
   // UTILITY HELPER METHODS
   // ==========================================
@@ -929,87 +870,6 @@ export default class AmlIntelligenceTabs extends LightningElement {
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
-  }
-
-  // ==========================================
-  // FEATURE: ANALYSIS CHAT (QA Assistant)
-  // ==========================================
-
-  toggleChat() {
-    this.isChatOpen = !this.isChatOpen;
-  }
-  handleChatInputChange(event) {
-    this.chatInputText = event.target.value;
-  }
-
-  /**
-   * @description Sends the user's question, along with the context of all generated tabs, to the AI Chat flow.
-   */
-  async handleSendChat() {
-    if (!this.chatInputText || !this.chatInputText.trim()) return;
-
-    const question = this.chatInputText.trim();
-    this.chatMessages = [
-      ...this.chatMessages,
-      { id: Date.now().toString(), role: "user", text: question, isUser: true }
-    ];
-    this.chatInputText = "";
-
-    // Defensive Guard: Check if Flow is mapped by Admin
-    if (!this.flowApiNameChatQA) {
-      this.chatMessages = [
-        ...this.chatMessages,
-        {
-          id: Date.now().toString() + "e",
-          role: "bot",
-          text: "Setup Error: No Analysis Chat Flow configured in Builder.",
-          isBot: true
-        }
-      ];
-      return;
-    }
-
-    this.isChatLoading = true;
-
-    try {
-      // Include Risk Summary data (true parameter)
-      let flowInputs = this.gatherContextData(true);
-      flowInputs.inputUserQuestion = question;
-
-      const rawResponse = await generateAMLSection({
-        accountRecord: this.accountRecord,
-        flowApiName: this.flowApiNameChatQA,
-        additionalInputs: flowInputs
-      });
-
-      this.chatMessages = [
-        ...this.chatMessages,
-        {
-          id: Date.now().toString(),
-          role: "bot",
-          text: rawResponse.replace(/\*\*(.*?)\*\*/g, "<b>$1</b>"),
-          isBot: true
-        }
-      ];
-    } catch (error) {
-      this.chatMessages = [
-        ...this.chatMessages,
-        {
-          id: Date.now().toString(),
-          role: "bot",
-          text: `Error: ${error.body?.message || error.message}`,
-          isBot: true,
-          isError: true
-        }
-      ];
-    } finally {
-      this.isChatLoading = false;
-      // Scroll to the bottom of the chat window
-      setTimeout(() => {
-        const container = this.template.querySelector(".chat-history");
-        if (container) container.scrollTop = container.scrollHeight;
-      }, 100);
-    }
   }
 
   // ==========================================
@@ -1119,9 +979,6 @@ export default class AmlIntelligenceTabs extends LightningElement {
       case "settings":
         this.handleOpenSettings();
         break;
-      case "sound":
-        this.toggleSound();
-        break;
       case "new":
         this.handleNewAnalysis();
         break;
@@ -1152,11 +1009,11 @@ export default class AmlIntelligenceTabs extends LightningElement {
     this.proSettings = { ...this.proSettings, [section]: val };
   }
   handleBatchExecutionModeChange(event) {
-    this.batchExecutionMode = event.currentTarget.dataset.mode;
-  }
-  handleExecutionModeChange(event) {
-    this.proSettings.executionMode = event.currentTarget.dataset.mode;
-    this.proSettings = { ...this.proSettings };
+    const mode = event.currentTarget.dataset.mode;
+    this.batchExecutionMode = mode;
+    // One execution strategy now drives both the Run All ordering and the Pro
+    // multi-pass ordering, so keep proSettings in step.
+    this.proSettings = { ...this.proSettings, executionMode: mode };
   }
   handleTabClick(event) {
     this.activeTabValue = event.currentTarget.dataset.id;
@@ -1260,12 +1117,13 @@ export default class AmlIntelligenceTabs extends LightningElement {
   handleClearAllFlags() {
     this.flaggedItems = [];
   }
-  toggleFlagPanel() {
-    // Only one context panel at a time: two of the three sit in the page flow
-    // and stack the analysis off-screen when opened together.
-    const next = !this._isFlagPanelOpen;
-    this._closeContextPanels();
-    this._isFlagPanelOpen = next;
+  // Review workspace: one in-flow panel holding Pins / Flags / Audit as tabs,
+  // so at most one review surface is ever on screen.
+  toggleWorkspace() {
+    this._isWorkspaceOpen = !this._isWorkspaceOpen;
+  }
+  handleWorkspaceTab(event) {
+    this._workspaceTab = event.currentTarget.dataset.tab;
   }
 
   toggleAuditTrail(event) {
@@ -1365,14 +1223,13 @@ export default class AmlIntelligenceTabs extends LightningElement {
 
   updateOverallProgress() {
     if (!this.showOverallProgress) return;
-    const totalProgress = this.tabs.reduce(
-      (sum, t) => sum + (t.hasContent || t.hasError ? 100 : t.progress),
-      0
-    );
-    this.overallProgress = totalProgress / this.tabs.length;
+    // Honest, discrete progress: fraction of sections that have actually
+    // settled (completed or errored). In-flight sections contribute nothing,
+    // because the component has no real sub-progress to report.
+    const settled = this.tabs.filter((t) => t.hasContent || t.hasError).length;
+    this.overallProgress = (settled / this.tabs.length) * 100;
     // The bar is hidden by startQueue's finally block, not by a progress
-    // threshold. An aborted tab stays at hasContent:false/progress:0 forever,
-    // so `overallProgress >= 100` was unsatisfiable and the bar got stuck.
+    // threshold.
   }
 
   // ==========================================
@@ -1423,7 +1280,6 @@ export default class AmlIntelligenceTabs extends LightningElement {
     this.flaggedItems = [];
     this._collapsedSections = {};
     this._auditLog = [];
-    this._isSplitView = false;
     this._reviewedTabs = {};
     Object.values(this._reviewTimers).forEach((t) => clearTimeout(t));
     this._reviewTimers = {};
@@ -1644,38 +1500,18 @@ export default class AmlIntelligenceTabs extends LightningElement {
       tabId
     );
 
-    // 3-Phase Progress Simulator
-    // Phase 1 (0→30%): Quick ramp — "request sent"
-    // Phase 2 (30→80%): Slow tick — "waiting for AI response"
-    // Phase 3 (80→100%): Handled in finally block — "response received"
-    const maxWait = runCount > 1 ? 80 : 78;
-    this.tabs[tabIndex].progress = 5;
+    // No fake per-tab percentage: the Apex promise exposes no sub-progress, so
+    // a simulated bar would claim knowledge the component does not have. The
+    // loading skeleton conveys "working"; this timer only drives the honest
+    // signals -- elapsed seconds and the "taking longer than usual" escalation.
     this.tabs[tabIndex].startedAt = Date.now();
     this.tabs[tabIndex].elapsedSeconds = -1;
     this.tabs[tabIndex].waitLabel = "";
     this.updateOverallProgress();
 
-    // Phase 1: ramp to 30% quickly, then Phase 2: slow tick
     this.tabs[tabIndex].progressInterval = setInterval(() => {
-      const current = this.tabs[tabIndex].progress;
-      if (current < 30) {
-        // Fast: ~5% per tick for 6 ticks = reaches 30% in ~1.8s
-        this.tabs[tabIndex].progress = Math.min(
-          30,
-          current + 4 + Math.random() * 2
-        );
-      } else if (current < maxWait) {
-        // Phase 2: slow tick — diminishing increments the higher we go
-        const remaining = maxWait - current;
-        const increment = Math.max(
-          0.2,
-          (remaining / 80) * (1.2 + Math.random() * 0.8)
-        );
-        this.tabs[tabIndex].progress = Math.min(maxWait, current + increment);
-      }
       this._updateRunElapsed();
       this._updateTabWaitLabel(tabIndex);
-      this.updateOverallProgress();
     }, 300);
 
     try {
@@ -1855,20 +1691,16 @@ export default class AmlIntelligenceTabs extends LightningElement {
         if (this.activeTabValue === tabId) {
           this._startReviewTimer(tabId);
         }
-        // Play sound when ALL tabs are done
-        if (this.tabs.every((t) => t.hasContent || t.isIdle)) {
-          this._playCompletionSound();
-        }
       }
     }
   }
 
   /**
-   * @description Collects all previously generated data (rawResults) to feed into dependent prompts (Risk/Chat/Case).
+   * @description Collects all previously generated data (rawResults) to feed into dependent prompts (Risk/Case).
    * Replaces blank variables with "No data generated" to prevent prompt errors.
    */
   /**
-   * Gathers tab results for dependent flows (Risk, Chat, Case, Save).
+   * Gathers tab results for dependent flows (Risk, Case, Save).
    * Flow variable names: inputCoreSnapshot, inputRecentActivity, inputFinancialProfile, inputTransactions, inputRiskSummary
    * IMPORTANT: These names must match the Flow input variable names exactly.
    */
@@ -2139,11 +1971,6 @@ export default class AmlIntelligenceTabs extends LightningElement {
     const id = event.currentTarget.dataset.id;
     this._pinnedItems = this._pinnedItems.filter((p) => p.id !== id);
   }
-  togglePinPanel() {
-    const next = !this._isPinPanelOpen;
-    this._closeContextPanels();
-    this._isPinPanelOpen = next;
-  }
 
   // ==========================================
   // FEATURE: COLLAPSIBLE SECTIONS
@@ -2225,27 +2052,6 @@ export default class AmlIntelligenceTabs extends LightningElement {
   }
 
   // ==========================================
-  // FEATURE: SIDE-BY-SIDE SPLIT VIEW
-  // ==========================================
-
-  toggleSplitView() {
-    this._isSplitView = !this._isSplitView;
-    if (this._isSplitView) {
-      const contentTabs = this.tabs.filter((t) => t.hasContent);
-      if (contentTabs.length >= 2) {
-        this._splitLeftTabId = contentTabs[0].id;
-        this._splitRightTabId = contentTabs[1].id;
-      }
-    }
-  }
-  handleSplitLeftChange(event) {
-    this._splitLeftTabId = event.detail.value;
-  }
-  handleSplitRightChange(event) {
-    this._splitRightTabId = event.detail.value;
-  }
-
-  // ==========================================
   // FEATURE: HISTORICAL COMPARISON
   // ==========================================
 
@@ -2264,18 +2070,6 @@ export default class AmlIntelligenceTabs extends LightningElement {
     const log = [...this._auditLog, entry];
     this._auditLog = log.length > 200 ? log.slice(-200) : log;
   }
-  toggleAuditPanel() {
-    const next = !this._isAuditPanelOpen;
-    this._closeContextPanels();
-    this._isAuditPanelOpen = next;
-  }
-
-  _closeContextPanels() {
-    this._isPinPanelOpen = false;
-    this._isFlagPanelOpen = false;
-    this._isAuditPanelOpen = false;
-  }
-
   // ==========================================
   // ACTION MODALS (Case & Save)
   // ==========================================

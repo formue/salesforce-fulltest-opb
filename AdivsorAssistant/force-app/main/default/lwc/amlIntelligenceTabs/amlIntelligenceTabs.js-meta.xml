@@ -59,9 +59,9 @@
         name="flowApiNameChatQA"
         type="String"
         label="8. Analysis Chat Flow API Name"
-        description="Used for asking questions about the generated analysis."
+        description="Deprecated: the chat feature has been removed. Retained so existing Flow screens that bind this input still deploy."
       />
-            
+
             <!-- Action Flow APIs -->
             <property
         name="flowApiNameCreateCase"
@@ -193,6 +193,13 @@
         label="27. Field: Flagged Items"
         default="Flagged_Items__c"
         description="API name of the field storing flagged items."
+      />
+      <property
+        name="riskMatrixTitle"
+        type="String"
+        label="28. Risk Matrix Modal Title"
+        default="Compliance Matrix Logic"
+        description="Heading shown on the risk-score explanation modal. Set to your organization's name if desired."
       />
         </targetConfig>
     </targetConfigs>

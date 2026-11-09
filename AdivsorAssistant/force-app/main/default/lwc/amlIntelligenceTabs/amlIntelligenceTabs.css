@@ -149,16 +149,6 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  animation: wphIconPulse 3s ease-in-out infinite;
-}
-@keyframes wphIconPulse {
-  0%,
-  100% {
-    box-shadow: 0 6px 16px rgba(15, 32, 68, 0.25);
-  }
-  50% {
-    box-shadow: 0 6px 22px rgba(37, 99, 235, 0.45);
-  }
 }
 .wph-title-row {
   display: flex;
@@ -346,8 +336,6 @@
 .ai-pending-wrapper lightning-icon {
   filter: grayscale(100%);
   opacity: 0.5;
-  animation: robot-dance 1.5s ease-in-out infinite;
-  transform-origin: bottom center;
 }
 
 @keyframes idle-float {
@@ -357,25 +345,6 @@
   }
   50% {
     transform: translateY(-4px);
-  }
-}
-
-@keyframes robot-dance {
-  0%,
-  100% {
-    transform: translateY(0) rotate(0deg);
-  }
-  20% {
-    transform: translateY(-6px) rotate(-15deg);
-  }
-  40% {
-    transform: translateY(0) rotate(0deg);
-  }
-  60% {
-    transform: translateY(-6px) rotate(15deg);
-  }
-  80% {
-    transform: translateY(0) rotate(0deg);
   }
 }
 
@@ -420,61 +389,77 @@
   }
 }
 
-/* Laser Skeleton Loader */
-.laser-scanner {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 2px;
+/* "Processing data" dot loader — a calm highlight sweeping 1→10, looping. */
+.aml-dot-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1.5rem 0;
+}
+.aml-dot-loader__label {
+  font-size: 0.85rem;
+  letter-spacing: 0.02em;
+  color: var(--brand-dark);
+}
+.aml-dot-loader__track {
+  display: flex;
+  gap: 0.4rem;
+}
+.aml-dot-loader__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
   background: var(--brand-accent);
-  box-shadow: 0 0 8px var(--brand-accent);
-  animation: scan 2.5s ease-in-out infinite;
-  opacity: 0.6;
-  z-index: 10;
+  opacity: 0.2;
+  animation: aml-dot-cycle 1.3s infinite ease-in-out;
 }
-
-@keyframes scan {
-  0% {
-    top: 0;
-    transform: translateY(0);
-  }
-  50% {
-    top: 100%;
-    transform: translateY(-100%);
-  }
+.aml-dot-loader__dot:nth-child(1) {
+  animation-delay: 0s;
+}
+.aml-dot-loader__dot:nth-child(2) {
+  animation-delay: 0.1s;
+}
+.aml-dot-loader__dot:nth-child(3) {
+  animation-delay: 0.2s;
+}
+.aml-dot-loader__dot:nth-child(4) {
+  animation-delay: 0.3s;
+}
+.aml-dot-loader__dot:nth-child(5) {
+  animation-delay: 0.4s;
+}
+.aml-dot-loader__dot:nth-child(6) {
+  animation-delay: 0.5s;
+}
+.aml-dot-loader__dot:nth-child(7) {
+  animation-delay: 0.6s;
+}
+.aml-dot-loader__dot:nth-child(8) {
+  animation-delay: 0.7s;
+}
+.aml-dot-loader__dot:nth-child(9) {
+  animation-delay: 0.8s;
+}
+.aml-dot-loader__dot:nth-child(10) {
+  animation-delay: 0.9s;
+}
+@keyframes aml-dot-cycle {
+  0%,
   100% {
-    top: 0;
-    transform: translateY(0);
+    opacity: 0.2;
+    transform: scale(1);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1.35);
   }
 }
-
-.skeleton-row {
-  height: 12px;
-  background: var(--border-color);
-  border-radius: 6px;
-  margin-bottom: 12px;
-  animation: pulse-opacity 1.5s infinite;
-}
-.skeleton-title {
-  height: 18px;
-  margin-bottom: 16px;
-  background: rgba(37, 99, 235, 0.15);
-}
-.w-100 {
-  width: 100%;
-}
-.w-90 {
-  width: 90%;
-}
-.w-80 {
-  width: 80%;
-}
-.w-60 {
-  width: 60%;
-}
-.w-40 {
-  width: 40%;
+@media (prefers-reduced-motion: reduce) {
+  .aml-dot-loader__dot {
+    animation: none;
+    opacity: 0.5;
+  }
 }
 
 @keyframes pulse-opacity {
@@ -578,109 +563,6 @@
 ::selection {
   background: rgba(37, 99, 235, 0.2);
   color: var(--brand-dark);
-}
-
-/* ==========================================
-   9. CONTEXT CHAT PANEL (QA ASSISTANT)
-   ========================================== */
-.chat-panel {
-  position: absolute;
-  top: 75px;
-  right: 24px;
-  width: 360px;
-  height: 480px;
-  background: var(--bg-surface);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-hover);
-  z-index: 10000;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border: 1px solid var(--border-color);
-}
-
-.chat-header {
-  background: var(--bg-subtle);
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--border-color);
-  display: flex;
-  justify-content: space-between;
-}
-
-.chat-history {
-  flex: 1;
-  overflow-y: auto;
-  padding: 16px;
-  background: var(--bg-subtle);
-  display: flex;
-  flex-direction: column;
-}
-
-.chat-bubble-user {
-  background: var(--brand-accent);
-  color: #fff;
-  padding: 8px 12px;
-  border-radius: 12px 12px 0 12px;
-  margin-bottom: 12px;
-  align-self: flex-end;
-  max-width: 85%;
-  font-size: 0.85rem;
-  word-wrap: break-word;
-}
-
-.chat-bubble-bot {
-  background: var(--bg-surface);
-  color: var(--text-main);
-  border: 1px solid var(--border-color);
-  padding: 10px 14px;
-  border-radius: 12px 12px 12px 0;
-  margin-bottom: 12px;
-  align-self: flex-start;
-  max-width: 85%;
-  font-size: 0.85rem;
-  line-height: 1.4;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
-}
-
-/* Bouncing Typing Indicator */
-.typing-indicator {
-  display: inline-flex;
-  align-items: center;
-  padding: 12px 16px;
-  height: auto;
-}
-.typing-indicator span {
-  height: 6px;
-  width: 6px;
-  background: var(--brand-accent);
-  border-radius: 50%;
-  display: inline-block;
-  margin: 0 3px;
-  animation: bounce 1.4s infinite ease-in-out both;
-}
-.typing-indicator span:nth-child(1) {
-  animation-delay: -0.32s;
-}
-.typing-indicator span:nth-child(2) {
-  animation-delay: -0.16s;
-}
-@keyframes bounce {
-  0%,
-  80%,
-  100% {
-    transform: scale(0);
-    opacity: 0.4;
-  }
-  40% {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
-.chat-input-area {
-  padding: 12px;
-  border-top: 1px solid var(--border-color);
-  background: var(--bg-surface);
 }
 
 /* ==========================================
@@ -809,25 +691,8 @@
 }
 
 /* ==========================================
-   12. PIN/BOOKMARK PANEL
+   12. PIN / FLAG / AUDIT ROWS (rendered inside the Review workspace)
    ========================================== */
-.aml-pin-panel {
-  position: absolute;
-  top: 75px;
-  left: 24px;
-  width: 320px;
-  max-height: 480px;
-  background: var(--bg-surface);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-hover);
-  z-index: 10000;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border: 1px solid var(--border-color);
-  padding: 16px;
-}
-
 .aml-pin-item {
   display: flex;
   align-items: center;
@@ -858,19 +723,6 @@
 .aml-pin-remove:hover {
   color: var(--danger-red);
   background: rgba(239, 68, 68, 0.08);
-}
-
-/* ==========================================
-   13. FLAG MANAGEMENT
-   ========================================== */
-.aml-flag-panel {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  padding: 16px;
-  margin-bottom: 12px;
-  box-shadow: var(--shadow-card);
-  transition: all 0.3s ease;
 }
 
 .aml-flag-item {
@@ -950,15 +802,6 @@
 /* ==========================================
    15. AUDIT LOG
    ========================================== */
-.aml-audit-panel {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  padding: 16px;
-  max-height: 400px;
-  overflow-y: auto;
-}
-
 .aml-audit-entry {
   display: flex;
   align-items: flex-start;
@@ -971,24 +814,6 @@
 }
 .aml-audit-entry:last-child {
   border-bottom: none;
-}
-
-/* ==========================================
-   16. SIDE BY SIDE
-   ========================================== */
-.aml-split-container {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-}
-
-.aml-split-panel {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  padding: 16px;
-  box-shadow: var(--shadow-card);
-  overflow: auto;
 }
 
 /* ==========================================
@@ -1177,17 +1002,6 @@
    24. RESPONSIVE
    ========================================== */
 @media (max-width: 768px) {
-  .aml-split-container {
-    grid-template-columns: 1fr;
-  }
-  .chat-panel {
-    width: 100%;
-    right: 0;
-  }
-  .aml-pin-panel {
-    width: 100%;
-    left: 0;
-  }
   .aml-toolbar {
     gap: 4px;
   }
@@ -1349,4 +1163,370 @@ button.aml-gauge-button {
 /* processedTabs appends this alongside .tab-error; it had no rule. */
 .icon-error {
   opacity: 1;
+}
+
+/* ==========================================
+   27. INLINE-STYLE EXTRACTIONS
+   Classes carrying values previously set via style="" in the template, moved
+   verbatim so rendering is unchanged. Covers the review-progress pill, the
+   shared context-panel header (flag + audit), and the audit entry rows.
+   ========================================== */
+
+/* Push the trailing toolbar group to the right edge. */
+.aml-toolbar-group_end {
+  margin-left: auto;
+}
+
+/* Inline icon tinted to the muted foreground. */
+.aml-icon-muted {
+  --sds-c-icon-color-foreground-default: var(--text-muted);
+}
+
+/* Review-progress label + unreviewed count badge. */
+.aml-review-progress__label {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+.aml-count-badge {
+  background: var(--warning-amber);
+  color: #fff;
+  border-radius: 50px;
+  font-size: 0.6rem;
+  padding: 1px 6px;
+  margin-left: 4px;
+  font-weight: 700;
+}
+
+/* Shared header for the flag + audit context panels (title left, meta right). */
+.aml-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.aml-panel-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+.aml-panel-count {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+.aml-panel-empty {
+  font-size: 0.8rem;
+}
+
+/* Flagged-item row text. */
+.aml-flag-text {
+  font-size: 0.8rem;
+  flex: 1;
+  margin: 0;
+}
+
+/* Audit scroll region + three-column entry cells. */
+.aml-audit-scroll {
+  max-height: 250px;
+  overflow-y: auto;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 8px;
+}
+.aml-audit-time {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  min-width: 140px;
+}
+.aml-audit-action {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-main);
+  text-transform: uppercase;
+  min-width: 80px;
+}
+.aml-audit-detail {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  flex: 1;
+}
+.aml-audit-empty {
+  font-size: 0.8rem;
+  padding: 16px;
+}
+
+/* Save-modal "unreviewed tabs" warning box. Amber-tint hexes moved verbatim
+   from the template; no SLDS hook exists for this tint. */
+.aml-warn-box {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 0.82rem;
+  margin-bottom: 12px;
+}
+.aml-warn-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.aml-warn-text {
+  color: #92400e;
+}
+.aml-icon-warning {
+  --sds-c-icon-color-foreground-default: var(--warning-amber);
+}
+
+/* Repeated small heading (pin / activity-scope). */
+.aml-panel-heading {
+  color: var(--brand-dark);
+  font-size: 0.85rem;
+}
+/* Inline icon tinted to the brand accent. */
+.aml-icon-accent {
+  --sds-c-icon-color-foreground-default: var(--brand-accent);
+}
+
+/* Pin panel body: scroll region, row text, empty prompt. */
+.aml-pin-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+}
+.aml-pin-text {
+  font-size: 0.82rem;
+  flex: 1;
+}
+.aml-pin-empty {
+  font-size: 0.82rem;
+  padding: 24px;
+}
+
+/* Risk-tab dependency list (idle state). */
+.aml-dep-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.aml-dep-label {
+  font-size: 0.82rem;
+  color: var(--text-main);
+}
+.aml-dep-status {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-left: auto;
+}
+
+/* Loading skeleton body + in-flight PRO badge. */
+.ai-skeleton-body {
+  position: relative;
+  overflow: hidden;
+  padding-top: 12px;
+  margin-top: 16px;
+  min-height: 120px;
+}
+.aml-pro-badge {
+  background: linear-gradient(90deg, #e6f4ea, #d1e8d5);
+  color: #1a5c31;
+  padding: 2px 8px;
+  border-radius: 50px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  border: 1px solid #c3e6cb;
+  animation: pulse-opacity 1s infinite alternate;
+  margin-right: 12px;
+}
+.aml-pro-badge__icon {
+  --sds-c-icon-color-foreground-default: #1a5c31;
+}
+
+/* Content section header + body. */
+.aml-content-header {
+  border-bottom: 2px solid var(--border-color);
+}
+.aml-content-title {
+  color: var(--brand-dark);
+  font-size: 0.95rem;
+}
+.selectable-content-area {
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+.aml-section-title {
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: var(--brand-dark);
+}
+.aml-note-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--brand-accent);
+  display: inline-block;
+  margin-left: 6px;
+}
+.modern-footer-actions {
+  border-top: 1px solid var(--border-color);
+}
+
+/* Risk gauge track (static ring under the dynamic stroke). */
+.aml-gauge-track {
+  stroke: var(--border-color);
+}
+
+/* AI audit-trail (raw drafts) panel. */
+.aml-draft-box {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+.aml-draft-title {
+  color: var(--brand-dark);
+}
+.aml-draft-card {
+  background: #ffffff;
+  max-height: 350px;
+  overflow-y: auto;
+  font-size: 0.8rem;
+}
+.aml-draft-card__title {
+  color: #444;
+  border-bottom: 1px solid #eee;
+  display: block;
+  padding-bottom: 4px;
+  margin-bottom: 8px;
+  font-size: 0.85rem;
+}
+
+/* Batch progress title colour (companion to the layout rule in section 21b). */
+.progress-title {
+  color: var(--brand-dark);
+}
+
+/* Tab-bar pill container. */
+.modern-tab-bar {
+  background: var(--bg-subtle);
+  border-radius: 50px;
+  padding: 4px;
+  display: inline-block;
+}
+
+/* Floating selection buttons (Flag / Pin overlay). */
+.aml-float-btn {
+  padding: 4px 10px;
+  font-size: 11px;
+}
+.aml-float-btn_flag {
+  margin-right: 4px;
+}
+
+/* ==========================================
+   28. REVIEW WORKSPACE (A1)
+   One in-flow panel with Pins / Flags / Audit as internal tabs, replacing the
+   three separate context panels.
+   ========================================== */
+.aml-workspace {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  box-shadow: var(--shadow-card);
+}
+.aml-workspace-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--border-color);
+  margin-bottom: 12px;
+}
+.aml-workspace-tab {
+  display: inline-flex;
+  align-items: center;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 8px 12px;
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    border-color 0.2s ease;
+}
+.aml-workspace-tab:hover {
+  color: var(--brand-accent);
+}
+.aml-workspace-tab_active {
+  color: var(--brand-accent);
+  border-bottom-color: var(--brand-accent);
+}
+.aml-workspace-close {
+  margin-left: auto;
+}
+.aml-workspace-body {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+/* ==========================================
+   29. MODAL CHROME
+   Repeated z-index / border-radius that every hand-rolled modal set inline.
+   The high z-index lifts the modal above Salesforce Flow runtime overlays;
+   scoped to this component's shadow root, so it does not affect other modals.
+   ========================================== */
+.slds-modal {
+  z-index: 1000001;
+}
+.slds-backdrop {
+  z-index: 1000000;
+}
+.slds-modal__header {
+  border-radius: 12px 12px 0 0;
+}
+.slds-modal__footer {
+  border-radius: 0 0 12px 12px;
+}
+
+/* ==========================================
+   VERDICT SUMMARY
+   ========================================== */
+.aml-verdict {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+.aml-verdict__title {
+  color: var(--brand-dark);
+}
+.aml-verdict__meta {
+  font-size: 0.8rem;
+}
+.aml-verdict__pill {
+  padding: 0.25rem 0.75rem;
+  border-radius: 1rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--bg-surface);
+}
+.aml-verdict__pill_critical {
+  background: var(--danger-red);
+}
+.aml-verdict__pill_moderate {
+  background: var(--warning-amber);
+}
+.aml-verdict__pill_standard {
+  background: var(--success-green);
+}
+.aml-verdict__pill_none {
+  background: var(--brand-dark);
 }
