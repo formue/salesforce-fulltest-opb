@@ -1,0 +1,114 @@
+/* Every child bundle styles itself on SLDS 2 global styling hooks directly, so the root
+   no longer carries a shared alias set. */
+.c360-root {
+  padding: var(--slds-g-spacing-3, 0.75rem);
+}
+
+.c360-head__title {
+  font-size: var(--slds-g-font-scale-3, 1.125rem);
+  font-weight: var(--slds-g-font-weight-7, 700);
+  margin-bottom: var(--slds-g-spacing-3, 0.75rem);
+  color: var(--slds-g-color-on-surface-3, #181818);
+}
+
+/* Viewing another advisor's book: a warning callout, framed like the other panels, with
+   the coloured bar on the left the callouts in Household 360 use. */
+.c360-viewas {
+  display: flex;
+  align-items: center;
+  gap: var(--slds-g-spacing-3, 0.75rem);
+  flex-wrap: wrap;
+  margin-bottom: var(--slds-g-spacing-3, 0.75rem);
+  padding: var(--slds-g-spacing-2, 0.5rem) var(--slds-g-spacing-4, 1rem);
+  border: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-warning-1, #f3c986);
+  border-left: var(--slds-g-sizing-border-4, 4px) solid
+    var(--slds-g-color-border-warning-1, #fe9339);
+  border-radius: var(--slds-g-radius-border-3, 0.75rem);
+  background: var(--slds-g-color-warning-container-1, #fff6e5);
+}
+
+.c360-viewas__text {
+  font-size: var(--slds-g-font-scale-base, 0.8125rem);
+  color: var(--slds-g-color-on-warning-1, #6b4a00);
+}
+
+/* The template compiler trims the spaces around the name, so the gaps are set here
+   rather than left to whitespace. */
+.c360-viewas__gap {
+  margin-left: var(--slds-g-spacing-1, 0.25rem);
+}
+
+.c360-viewas__back {
+  margin-left: auto;
+  padding: var(--slds-g-spacing-1, 0.25rem) var(--slds-g-spacing-3, 0.75rem);
+  border: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-warning-1, #c8862a);
+  border-radius: var(--slds-g-radius-border-pill, 1rem);
+  background: var(--slds-g-color-surface-container-1, #ffffff);
+  font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
+  color: var(--slds-g-color-on-warning-1, #6b4a00);
+  cursor: pointer;
+}
+
+.c360-viewas__back:hover {
+  background: var(--slds-g-color-surface-container-2, #f3f3f3);
+}
+
+.c360-viewas__back:focus-visible {
+  outline: var(--slds-g-sizing-border-2, 2px) solid
+    var(--slds-g-color-border-accent-1, #0176d3);
+  outline-offset: var(--slds-g-sizing-border-2, 2px);
+}
+
+/* The 1/3 split from the mockup. Stacks on narrow screens and in the mobile app. */
+.c360-split {
+  display: grid;
+  grid-template-columns: minmax(17rem, 1fr) 2.2fr;
+  gap: var(--slds-g-spacing-3, 0.75rem);
+  align-items: start;
+}
+
+@media (max-width: 64em) {
+  .c360-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* The queue and the ranked table carry more content than the browse list, so they take
+   the wider share and the panel beside them narrows. */
+.c360-split_wide {
+  grid-template-columns: 2.2fr minmax(19rem, 1fr);
+}
+
+@media (max-width: 64em) {
+  .c360-split_wide {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Household 360: a narrow picker beside a wide workspace, as in the mockup. */
+.c360-split_hh {
+  grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr);
+}
+
+@media (max-width: 64em) {
+  .c360-split_hh {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Nothing selected yet: the queue uses the whole width rather than sitting beside an
+   empty panel. */
+.c360-split_single {
+  grid-template-columns: 1fr;
+}
+
+/* A refresh dims the data it is replacing instead of collapsing it to a spinner, so the
+   previous figures stay readable and the layout holds still. Clicks are suppressed so a
+   stale row can't be acted on mid-refresh. */
+.c360-dim {
+  opacity: 0.55;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}

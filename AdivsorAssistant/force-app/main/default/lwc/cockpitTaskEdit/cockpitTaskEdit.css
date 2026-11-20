@@ -1,0 +1,13 @@
+/* The SLDS modal blueprint carries the look. What is left is the two-up field row. */
+
+.c360-modal__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--slds-g-spacing-3, 0.75rem);
+}
+
+@media (max-width: 30em) {
+  .c360-modal__row {
+    grid-template-columns: 1fr;
+  }
+}

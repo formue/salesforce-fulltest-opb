@@ -1,0 +1,27 @@
+<template>
+  <template lwc:if={loading}>
+    <div class="c360-kpi-loading">
+      <lightning-spinner
+        alternative-text="Loading key figures"
+        size="small"
+      ></lightning-spinner>
+    </div>
+  </template>
+
+  <template lwc:else>
+    <div class={stripClass}>
+      <template for:each={shownCards} for:item="card">
+        <div key={card.key} class={card.cssClass}>
+          <span class="c360-kpi__label">
+            {card.label}
+            <lightning-helptext
+              content={card.help}
+              class="c360-kpi__help"
+            ></lightning-helptext>
+          </span>
+          <span class="c360-kpi__value">{card.value}</span>
+        </div>
+      </template>
+    </div>
+  </template>
+</template>

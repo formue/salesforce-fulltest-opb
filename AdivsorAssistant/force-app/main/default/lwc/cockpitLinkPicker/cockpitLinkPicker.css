@@ -1,0 +1,83 @@
+/* "Linked to": one chip per option, a radio underneath each. Neutral chips on the modal
+   surface; the chosen one takes the same soft blue and brand edge as a selected row
+   elsewhere in the cockpit — never a dark fill. */
+
+.c360-links {
+  margin: 0 0 var(--slds-g-spacing-3, 0.75rem);
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.c360-links__legend {
+  margin-bottom: var(--slds-g-spacing-1, 0.25rem);
+  font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
+}
+
+.c360-links__req {
+  margin-right: var(--slds-g-spacing-1, 0.25rem);
+  color: var(--slds-g-color-error-1, #b91c1c);
+  text-decoration: none;
+  border: 0;
+  cursor: help;
+}
+
+.c360-links__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--slds-g-spacing-2, 0.5rem);
+}
+
+.c360-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--slds-g-spacing-1, 0.25rem);
+  max-width: 100%;
+  padding: var(--slds-g-spacing-1, 0.25rem) var(--slds-g-spacing-3, 0.75rem);
+  border: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-2, #c9c9c9);
+  border-radius: var(--slds-g-radius-border-pill, 999px);
+  background: var(--slds-g-color-surface-container-1, #ffffff);
+  font-size: var(--slds-g-font-scale-base, 0.8125rem);
+  color: var(--slds-g-color-on-surface-2, #2e2e2e);
+  cursor: pointer;
+}
+
+.c360-link:hover {
+  background: var(--slds-g-color-surface-container-2, #f3f3f3);
+}
+
+.c360-link_on,
+.c360-link_on:hover {
+  border-color: var(--slds-g-color-border-accent-1, #0176d3);
+  background: var(--slds-g-color-palette-blue-95, #eef4ff);
+  color: var(--slds-g-color-on-surface-3, #181818);
+  font-weight: var(--slds-g-font-weight-6, 600);
+}
+
+/* The radio stays in the accessibility tree and takes focus; the chip shows its state. */
+.c360-link__radio {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.c360-link:focus-within {
+  outline: var(--slds-g-sizing-border-2, 2px) solid
+    var(--slds-g-color-border-accent-1, #0176d3);
+  outline-offset: var(--slds-g-sizing-border-2, 2px);
+}
+
+.c360-link__label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.c360-links_invalid .c360-link {
+  border-color: var(--slds-g-color-border-error-1, #b91c1c);
+}

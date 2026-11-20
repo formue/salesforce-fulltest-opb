@@ -1,0 +1,198 @@
+<template>
+  <span class="slds-assistive-text" aria-live="polite">{announcement}</span>
+
+  <section class={cardClass} aria-labelledby="ai-title" aria-busy={isLoading}>
+    <header class="c360-ai__head">
+      <span class="c360-ai__mark" aria-hidden="true">
+        <lightning-icon
+          alternative-text=""
+          icon-name="utility:sparkles"
+          size="x-small"
+          class="c360-ai__mark-icon"
+        ></lightning-icon>
+      </span>
+      <div class="c360-ai__ident">
+        <!-- Disclosure pattern: the heading's button toggles the body. -->
+        <h3 id="ai-title" class="c360-ai__title">
+          <button
+            type="button"
+            class="c360-ai__toggle"
+            data-id="toggle"
+            aria-expanded={ariaExpanded}
+            aria-controls="ai-body"
+            title={toggleTitle}
+            onclick={handleToggle}
+          >
+            {labels.title}
+            <lightning-icon
+              alternative-text=""
+              icon-name="utility:chevrondown"
+              size="xx-small"
+              class="c360-ai__chevron"
+              aria-hidden="true"
+            ></lightning-icon>
+          </button>
+        </h3>
+        <template lwc:if={showIntro}>
+          <p class="c360-ai__intro">{labels.intro}</p>
+        </template>
+        <!-- Collapsed: one line, so the card still says something without opening. -->
+        <template lwc:if={peek}>
+          <p class="c360-ai__peek" data-id="peek">
+            <template lwc:if={peekHealthLabel}>
+              <span class={healthClass}>{peekHealthLabel}</span>
+            </template>
+            <span class="c360-ai__peek-text">{peek}</span>
+          </p>
+        </template>
+      </div>
+      <div class="c360-ai__actions" lwc:if={showActions}>
+        <template lwc:if={isIdle}>
+          <lightning-button
+            data-id="generate"
+            label={labels.generate}
+            icon-name="utility:sparkles"
+            onclick={handleGenerate}
+          ></lightning-button>
+        </template>
+        <template lwc:if={isReady}>
+          <lightning-button
+            label={labels.copy}
+            icon-name="utility:copy"
+            data-id="copy"
+            onclick={handleCopy}
+          ></lightning-button>
+          <lightning-button
+            label={labels.regenerate}
+            icon-name="utility:refresh"
+            data-id="regenerate"
+            onclick={handleGenerate}
+          ></lightning-button>
+        </template>
+      </div>
+    </header>
+
+    <!-- Hidden rather than removed: a summary in flight keeps running while collapsed. -->
+    <div id="ai-body" class="c360-ai__region" hidden={collapsed}>
+      <!-- ── Working ───────────────────────────────────────────────────────── -->
+      <template lwc:if={isLoading}>
+        <div class="c360-ai__working">
+          <ol class="c360-ai-steps">
+            <template for:each={steps} for:item="s">
+              <li key={s.key} class={s.cssClass}>
+                <span class="c360-ai-step__dot" aria-hidden="true">
+                  <template lwc:if={s.done}>
+                    <lightning-icon
+                      alternative-text=""
+                      icon-name="utility:check"
+                      size="xx-small"
+                      variant="success"
+                      class="c360-ai-step__check"
+                    ></lightning-icon>
+                  </template>
+                </span>
+                {s.label}
+              </li>
+            </template>
+          </ol>
+          <div class="c360-ai__shimmer" aria-hidden="true">
+            <span class="c360-ai-line c360-ai-line_wide"></span>
+            <span class="c360-ai-line"></span>
+            <span class="c360-ai-line c360-ai-line_short"></span>
+          </div>
+        </div>
+      </template>
+
+      <!-- ── Failed with nothing to show ───────────────────────────────────── -->
+      <template lwc:if={isError}>
+        <div class="c360-ai__error" role="alert">
+          <lightning-icon
+            alternative-text=""
+            icon-name="utility:error"
+            size="x-small"
+            variant="error"
+            aria-hidden="true"
+          ></lightning-icon>
+          <div class="c360-ai__error-text">
+            <p class="c360-ai__error-title">{labels.failed}</p>
+            <p class="c360-ai__error-body">{error}</p>
+          </div>
+          <lightning-button
+            label={labels.tryAgain}
+            data-id="retry"
+            onclick={handleGenerate}
+          ></lightning-button>
+        </div>
+      </template>
+
+      <!-- ── The briefing ─────────────────────────────────────────────────── -->
+      <template lwc:if={isReady}>
+        <div class="c360-ai__body">
+          <template lwc:if={error}>
+            <p class="c360-ai__inline-error" role="alert">
+              {labels.failed}: {error}
+            </p>
+          </template>
+
+          <template lwc:if={isStructured}>
+            <div class="c360-ai__lead">
+              <template lwc:if={healthLabel}>
+                <span class={healthClass} data-id="health">{healthLabel}</span>
+              </template>
+              <p class="c360-ai__headline" data-id="headline">
+                {summary.headline}
+              </p>
+              <template lwc:if={summary.healthReason}>
+                <p class="c360-ai__reason">{summary.healthReason}</p>
+              </template>
+            </div>
+
+            <div class="c360-ai-grid">
+              <template for:each={sections} for:item="sec">
+                <div key={sec.key} class={sec.cssClass} data-section={sec.key}>
+                  <h4 class="c360-ai-sec__title">
+                    <lightning-icon
+                      alternative-text=""
+                      icon-name={sec.icon}
+                      size="xx-small"
+                      class="c360-ai-sec__icon"
+                      aria-hidden="true"
+                    ></lightning-icon>
+                    {sec.title}
+                  </h4>
+                  <ul class="c360-ai-sec__list">
+                    <template for:each={sec.items} for:item="item">
+                      <li key={item.key}>{item.text}</li>
+                    </template>
+                  </ul>
+                </div>
+              </template>
+            </div>
+          </template>
+
+          <template lwc:else>
+            <div class="c360-ai-sec" data-section="plain">
+              <template for:each={plainParagraphs} for:item="p">
+                <p key={p.key} class="c360-ai__plain">{p.text}</p>
+              </template>
+            </div>
+          </template>
+
+          <footer class="c360-ai__foot">
+            <lightning-icon
+              alternative-text=""
+              icon-name="utility:info"
+              size="xx-small"
+              class="c360-ai__foot-icon"
+              aria-hidden="true"
+            ></lightning-icon>
+            <span>{generatedText}</span>
+            <template lwc:if={copyNote}>
+              <span class="c360-ai__copied" role="status">{copyNote}</span>
+            </template>
+          </footer>
+        </div>
+      </template>
+    </div>
+  </section>
+</template>

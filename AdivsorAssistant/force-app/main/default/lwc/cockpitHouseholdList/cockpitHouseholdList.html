@@ -1,0 +1,127 @@
+<template>
+  <!-- The standard card markup rather than lightning-card, so its header can take the
+       same soft tint as the sections on the right. -->
+  <article class="slds-card c360-hl">
+    <div class="slds-card__header slds-grid c360-hl__head">
+      <header class="slds-media slds-media_center slds-has-flexi-truncate">
+        <div class="slds-media__figure">
+          <lightning-icon
+            alternative-text=""
+            icon-name="standard:household"
+            size="small"
+          ></lightning-icon>
+        </div>
+        <div class="slds-media__body">
+          <h2 class="slds-card__header-title">{labels.title}</h2>
+        </div>
+      </header>
+    </div>
+    <div class="slds-p-horizontal_small c360-hl__filters">
+      <lightning-input
+        type="search"
+        label={labels.filter}
+        variant="label-hidden"
+        placeholder={labels.filterPlaceholder}
+        value={filterText}
+        onchange={handleFilter}
+      ></lightning-input>
+      <!-- One dropdown instead of a row of chips: the same filter, far less to read. -->
+      <lightning-combobox
+        class="c360-hl__cohort"
+        label={labels.cohortLegend}
+        variant="label-hidden"
+        value={cohort}
+        options={cohortOptions}
+        onchange={handleCohort}
+      ></lightning-combobox>
+      <p class="slds-text-body_small slds-text-color_weak c360-hl__sorted">
+        {sortedText}
+      </p>
+    </div>
+
+    <template lwc:if={showSkeleton}>
+      <ul class="c360-hl__list" aria-busy="true" aria-label={labels.loading}>
+        <template for:each={skeleton} for:item="n">
+          <li key={n} class="c360-hl-skel">
+            <span class="c360-hl-skel__line"></span>
+            <span class="c360-hl-skel__line c360-hl-skel__line_short"></span>
+          </li>
+        </template>
+      </ul>
+    </template>
+
+    <template lwc:elseif={error}>
+      <p class="c360-hl__empty slds-text-color_error" role="alert">{error}</p>
+    </template>
+
+    <template lwc:elseif={showEmpty}>
+      <p class="c360-hl__empty slds-text-color_weak">{labels.empty}</p>
+    </template>
+
+    <template lwc:elseif={showNoMatch}>
+      <p class="c360-hl__empty slds-text-color_weak" role="status">
+        {labels.noMatch}
+      </p>
+    </template>
+
+    <template lwc:else>
+      <ul class="c360-hl__list" aria-label={labels.title}>
+        <template for:each={rows} for:item="row">
+          <li key={row.id} class={row.cssClass}>
+            <!-- The whole row is one button, so it is reachable by Tab and selects on
+                 Enter or Space — not a div with a click handler. -->
+            <button
+              type="button"
+              class="slds-button_reset c360-hl-row__button"
+              aria-current={row.ariaCurrent}
+              data-id={row.id}
+              onclick={handleSelect}
+            >
+              <span class="slds-grid slds-grid_align-spread c360-hl-row__top">
+                <span
+                  class="slds-truncate slds-text-heading_small c360-hl-row__name"
+                  title={row.name}
+                  >{row.name}</span
+                >
+                <template lwc:if={row.valueText}>
+                  <span class="slds-no-flex slds-text-body_small"
+                    >{row.valueText}</span
+                  >
+                </template>
+              </span>
+              <span
+                class="slds-grid slds-wrap slds-grid_vertical-align-center c360-hl-row__meta"
+              >
+                <span
+                  class="slds-badge slds-badge_lightest c360-hl-status"
+                  title={row.attentionTitle}
+                >
+                  <lightning-icon
+                    alternative-text=""
+                    class="c360-hl-status__icon"
+                    icon-name={row.statusIcon}
+                    variant={row.statusVariant}
+                    size="xx-small"
+                  ></lightning-icon>
+                  {row.attentionText}
+                </span>
+                <template lwc:if={row.metaText}>
+                  <span
+                    class="slds-text-body_small slds-text-color_weak slds-truncate"
+                    >{row.metaText}</span
+                  >
+                </template>
+              </span>
+            </button>
+          </li>
+        </template>
+      </ul>
+    </template>
+
+    <template lwc:if={showingText}>
+      <footer class="slds-card__footer c360-hl__foot">
+        <p class="slds-text-body_small slds-text-color_weak">{showingText}</p>
+      </footer>
+    </template>
+  </article>
+</template>

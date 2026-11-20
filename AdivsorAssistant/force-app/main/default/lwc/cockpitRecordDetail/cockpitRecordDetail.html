@@ -1,0 +1,248 @@
+<template>
+  <div class="c360-detail">
+    <!-- Announce only the loaded record, not the whole panel. A panel-wide aria-live made
+         a screen reader re-read every stat and row on each selection. -->
+    <span class="slds-assistive-text" role="status" aria-live="polite"
+      >{announcement}</span
+    >
+    <template lwc:if={loading}>
+      <div class="c360-detail__state">
+        <lightning-spinner
+          alternative-text={labels.loading}
+          size="small"
+        ></lightning-spinner>
+      </div>
+    </template>
+
+    <template lwc:elseif={error}>
+      <div class="c360-detail__state slds-text-color_error" role="alert">
+        <p>{labels.error}</p>
+        <p class="slds-text-body_small">{error}</p>
+      </div>
+    </template>
+
+    <template lwc:elseif={isGone}>
+      <div class="c360-detail__state" role="status">
+        <p class="c360-detail__state-title">{labels.gone}</p>
+        <p class="slds-text-body_small slds-text-color_weak">
+          {labels.goneHelp}
+        </p>
+      </div>
+    </template>
+
+    <template lwc:elseif={isIdle}>
+      <div class="c360-detail__state" role="status">
+        <p class="c360-detail__state-title">{labels.empty}</p>
+        <p class="slds-text-body_small slds-text-color_weak">
+          {labels.emptyHelp}
+        </p>
+      </div>
+    </template>
+
+    <template lwc:else>
+      <!-- Header. Branches per type because the three records genuinely differ. -->
+      <header class="c360-detail__head">
+        <span class={avatarClass} aria-hidden="true">{initials}</span>
+        <div class="c360-detail__ident">
+          <h2 class="c360-detail__name" tabindex="-1">{detail.name}</h2>
+          <p class="c360-detail__sub">{detail.subtitle}</p>
+          <div class="c360-detail__chips">
+            <template lwc:if={hasStatus}>
+              <span class={statusClass}>{statusLabel}</span>
+            </template>
+            <template for:each={chips} for:item="chip">
+              <span key={chip.key} class={chip.cssClass}>{chip.label}</span>
+            </template>
+          </div>
+        </div>
+        <div class="c360-detail__actions">
+          <template lwc:if={isHousehold}>
+            <lightning-button
+              variant="brand-outline"
+              label={labels.openHousehold360}
+              icon-name="utility:home"
+              onclick={handleOpenHousehold360}
+            ></lightning-button>
+          </template>
+          <template lwc:if={isTask}>
+            <lightning-button
+              variant="brand"
+              label={labels.updateTask}
+              onclick={handleTaskEdit}
+            ></lightning-button>
+          </template>
+          <template lwc:if={canLog}>
+            <lightning-button
+              variant="brand"
+              label={labels.logTouchpoint}
+              onclick={handleLog}
+            ></lightning-button>
+          </template>
+          <lightning-button
+            label={labels.newTask}
+            onclick={handleNewTask}
+          ></lightning-button>
+          <lightning-button
+            label={labels.newEvent}
+            onclick={handleNewEvent}
+          ></lightning-button>
+          <lightning-button
+            label={labels.open}
+            onclick={handleOpen}
+          ></lightning-button>
+        </div>
+      </header>
+
+      <template lwc:if={hasReason}>
+        <p class="c360-reason">
+          <span class="c360-reason__k">{labels.reason}</span>
+          <span class="c360-reason__v">{reason}</span>
+        </p>
+      </template>
+
+      <template lwc:if={summary}>
+        <p class="c360-summary">{summary}</p>
+      </template>
+
+      <!-- Mini-KPI row, from mockup 1 -->
+      <div class="c360-stats">
+        <template for:each={stats} for:item="stat">
+          <div key={stat.key} class="c360-stat" title={stat.help}>
+            <span class="c360-stat__label">{stat.label}</span>
+            <span class="c360-stat__value">{stat.display}</span>
+            <template lwc:if={stat.hasHelp}>
+              <span class="c360-stat__help">{stat.help}</span>
+            </template>
+          </div>
+        </template>
+      </div>
+
+      <!-- Stage funnel, mandates only -->
+      <template lwc:if={hasStages}>
+        <ol class="c360-steps" aria-label="Mandate stage">
+          <template for:each={stages} for:item="step">
+            <li
+              key={step.key}
+              class={step.cssClass}
+              aria-current={step.current}
+            >
+              {step.label}
+            </li>
+          </template>
+        </ol>
+      </template>
+
+      <!-- Advisor nudge, prospects only, and only when the org actually has one -->
+      <template lwc:if={hasNudge}>
+        <aside class="c360-nudge">
+          <p class="c360-nudge__head">
+            {labels.nudge}
+            <template lwc:if={detail.nudge.rating}>
+              <span class="slds-badge c360-chip c360-chip_hot"
+                >{detail.nudge.rating}</span
+              >
+            </template>
+          </p>
+          <p class="c360-nudge__body">{detail.nudge.body}</p>
+        </aside>
+      </template>
+
+      <!-- Panels. One renderer, because the sections genuinely are the same shape. -->
+      <div class="c360-panels">
+        <template for:each={sections} for:item="sec">
+          <section key={sec.key} class="c360-panel">
+            <header class="c360-panel__head">
+              <h3 class="slds-text-title_caps c360-panel__title">
+                {sec.title}
+              </h3>
+              <template lwc:if={sec.total}>
+                <span class="slds-badge slds-badge_lightest c360-count"
+                  >{sec.total}</span
+                >
+              </template>
+            </header>
+
+            <template lwc:if={sec.isEmpty}>
+              <p class="c360-empty">{sec.emptyText}</p>
+            </template>
+            <template lwc:else>
+              <ul class="c360-panel__rows">
+                <template for:each={sec.rows} for:item="row">
+                  <li key={row.key} class="c360-row">
+                    <span class="c360-row__main">
+                      <template lwc:if={row.hasLink}>
+                        <button
+                          type="button"
+                          class="c360-row__title c360-row__link"
+                          data-id={row.id}
+                          data-label={row.title}
+                          onclick={handleRowOpen}
+                        >
+                          {row.title}
+                        </button>
+                      </template>
+                      <template lwc:else>
+                        <span class="c360-row__title">{row.title}</span>
+                      </template>
+                      <span class="c360-row__sub">{row.subtitle}</span>
+                    </span>
+                    <template lwc:if={row.hasChip}>
+                      <span class={row.chipClass}>{row.chipLabel}</span>
+                    </template>
+                    <template for:each={row.cells} for:item="cell">
+                      <span key={cell.key} class="c360-row__cell"
+                        >{cell.display}</span
+                      >
+                    </template>
+                  </li>
+                </template>
+              </ul>
+
+              <div class="c360-panel__controls">
+                <template lwc:if={sec.canExpand}>
+                  <button
+                    type="button"
+                    class="c360-panel__more"
+                    data-key={sec.key}
+                    aria-expanded={sec.isOpen}
+                    onclick={handleToggleSection}
+                  >
+                    {sec.toggleLabel}
+                  </button>
+                </template>
+                <template lwc:if={sec.canDeepDive}>
+                  <button
+                    type="button"
+                    class="c360-panel__more"
+                    data-key={sec.sectionKey}
+                    disabled={sec.isLoadingMore}
+                    onclick={handleDeepDive}
+                  >
+                    <template lwc:if={sec.isLoadingMore}>
+                      {labels.loadingMore}
+                    </template>
+                    <template lwc:else>{sec.deepLabel}</template>
+                  </button>
+                </template>
+              </div>
+
+              <template lwc:if={sec.deepError}>
+                <p class="c360-panel__note slds-text-color_error" role="alert">
+                  {sec.deepError}
+                </p>
+              </template>
+            </template>
+
+            <template lwc:if={sec.footnote}>
+              <p class="c360-panel__note">{sec.footnote}</p>
+            </template>
+          </section>
+        </template>
+      </div>
+
+      <template lwc:if={emptySummary}>
+        <p class="c360-nothing">{emptySummary}</p>
+      </template>
+    </template>
+  </div>
+</template>

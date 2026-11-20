@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <isExposed>true</isExposed>
+    <masterLabel>Advisor 360 Cockpit</masterLabel>
+    <description
+  >The advisor's weekly worklist, follow-up list, Household 360 workspace and lifecycle board over their book, with contact-recency KPIs.</description>
+    <!-- AppPage and HomePage only. The component scopes households by the running
+         user (owner or account team), not by a hosting record, so a RecordPage target
+         would render the same book on every record and mislead. -->
+    <targets>
+        <target>lightning__AppPage</target>
+        <target>lightning__HomePage</target>
+    </targets>
+</LightningComponentBundle>

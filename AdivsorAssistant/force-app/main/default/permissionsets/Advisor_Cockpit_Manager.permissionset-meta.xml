@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Adds the advisor picker to the Advisor 360 Cockpit for team leads and admins. Assign alongside Advisor_Cockpit_User. Grants no extra record access: the picker only changes whose book is filtered for, under the viewer's own sharing.</description>
+    <label>Advisor Cockpit Manager</label>
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>Advisor_Cockpit_View_Any_Advisor</name>
+    </customPermissions>
+    <hasActivationRequired>false</hasActivationRequired>
+</PermissionSet>

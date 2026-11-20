@@ -1,0 +1,41 @@
+/* Standard look: slds-box, the standard path and badges. Only spacing is left here. */
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.c360-oc__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.c360-oc__amount {
+  margin-right: var(--slds-g-spacing-3, 0.75rem);
+}
+
+.c360-oc-chip__icon {
+  margin-right: var(--slds-g-spacing-1, 0.25rem);
+}
+
+.c360-oc__path {
+  margin-top: var(--slds-g-spacing-3, 0.75rem);
+}
+
+.c360-oc-editor {
+  margin-top: var(--slds-g-spacing-3, 0.75rem);
+  max-width: var(--slds-g-sizing-15, 20rem);
+}
+
+.c360-oc-editor__error {
+  margin-top: var(--slds-g-spacing-2, 0.5rem);
+}
+
+.c360-oc__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--slds-g-spacing-2, 0.5rem);
+  margin-top: var(--slds-g-spacing-3, 0.75rem);
+}

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <isExposed>false</isExposed>
+    <masterLabel>Cockpit Work Queue</masterLabel>
+    <description
+  >A finite week's work for the Advisor 360 Cockpit, grouped by reason and ranked by money at risk.</description>
+</LightningComponentBundle>

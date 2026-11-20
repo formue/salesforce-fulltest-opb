@@ -1,0 +1,126 @@
+<template>
+  <!-- Framed like the Household 360 list: a soft grey panel with a soft-tinted header,
+       the filters on the grey, and the records in a white bordered list inside it. -->
+  <aside class="c360-list" aria-labelledby="c360-list-title">
+    <div class="slds-media slds-media_center c360-list__title">
+      <div class="slds-media__figure">
+        <lightning-icon
+          alternative-text=""
+          icon-name="standard:people"
+          size="small"
+        ></lightning-icon>
+      </div>
+      <div class="slds-media__body">
+        <h2 id="c360-list-title" class="slds-card__header-title">
+          {labels.title}
+        </h2>
+      </div>
+    </div>
+
+    <div class="c360-list__head">
+      <div class="c360-chips" role="group" aria-label={labels.filters}>
+        <template for:each={chips} for:item="chip">
+          <button
+            key={chip.key}
+            type="button"
+            class={chip.cssClass}
+            data-key={chip.key}
+            aria-pressed={chip.isActive}
+            onclick={handleFilter}
+          >
+            {chip.label}
+            <template lwc:if={chip.hasCount}>
+              <span class="c360-chipbtn__n">{chip.count}</span>
+            </template>
+          </button>
+        </template>
+      </div>
+      <div class="c360-cohorts" role="group" aria-label={labels.cohortLegend}>
+        <template for:each={cohortChips} for:item="c">
+          <button
+            key={c.key}
+            type="button"
+            class={c.cssClass}
+            data-key={c.key}
+            aria-pressed={c.isActive}
+            onclick={handleCohort}
+          >
+            <span class="c360-cohort__n">{c.count}</span>
+            <span class="c360-cohort__l">{c.label}</span>
+          </button>
+        </template>
+      </div>
+      <p class="slds-text-body_small slds-text-color_weak c360-list__sorted">
+        {labels.sorted}
+      </p>
+      <template lwc:if={cappedText}>
+        <p class="slds-text-body_small slds-text-color_weak c360-list__sorted">
+          {cappedText}
+        </p>
+      </template>
+    </div>
+
+    <div class="c360-list__body">
+      <template lwc:if={loading}>
+        <div class="c360-list__loading">
+          <lightning-spinner
+            alternative-text={labels.loading}
+            size="small"
+          ></lightning-spinner>
+        </div>
+      </template>
+
+      <template lwc:elseif={error}>
+        <p class="c360-empty slds-text-color_error" role="alert">{error}</p>
+      </template>
+
+      <template lwc:elseif={showEmpty}>
+        <p class="c360-empty">{emptyText}</p>
+      </template>
+
+      <template lwc:else>
+        <ul class="c360-list__rows">
+          <template for:each={rows} for:item="row">
+            <li key={row.key}>
+              <a
+                href={row.url}
+                class={row.cssClass}
+                data-id={row.id}
+                data-type={row.recordType}
+                aria-current={row.ariaCurrent}
+                onclick={handleSelect}
+              >
+                <span class={row.avatarClass} aria-hidden="true"
+                  >{row.initials}</span
+                >
+                <span class="c360-item__main">
+                  <span class="c360-item__title">{row.name}</span>
+                  <span class="c360-item__tags">
+                    <span
+                      class="slds-badge slds-badge_lightest c360-tag c360-tag_type"
+                      >{row.typeLabel}</span
+                    >
+                    <template lwc:if={row.hasBadge}>
+                      <span class="slds-badge c360-tag c360-tag_badge"
+                        >{row.badge}</span
+                      >
+                    </template>
+                  </span>
+                  <span class={row.attentionClass} title={row.attentionTitle}
+                    >{row.attentionText}</span
+                  >
+                </span>
+                <span class="c360-item__right">
+                  <template lwc:if={row.hasAmount}>
+                    <span class="c360-item__amount">{row.amountText}</span>
+                  </template>
+                  <span class="c360-item__sub">{row.subtitle}</span>
+                </span>
+              </a>
+            </li>
+          </template>
+        </ul>
+      </template>
+    </div>
+  </aside>
+</template>

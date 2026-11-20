@@ -1,0 +1,5 @@
+/* The SLDS modal blueprint (small) and the neutral and brand buttons carry the whole look.
+   Nothing is restyled here; the file stays so the bundle keeps a place for overrides. */
+:host {
+  display: contents;
+}

@@ -1,0 +1,30 @@
+<template>
+  <fieldset class={fieldsetClass}>
+    <legend class="c360-links__legend">
+      <abbr class="c360-links__req" title="required">*</abbr>{label}
+    </legend>
+    <div class="c360-links__chips">
+      <template for:each={items} for:item="o">
+        <label key={o.key} class={o.cssClass}>
+          <input
+            type="radio"
+            class="c360-link__radio"
+            name={groupName}
+            value={o.id}
+            checked={o.checked}
+            disabled={disabled}
+            onchange={handleChange}
+          />
+          <lightning-icon
+            alternative-text=""
+            icon-name={o.icon}
+            size="xx-small"
+            class="c360-link__icon"
+            aria-hidden="true"
+          ></lightning-icon>
+          <span class="c360-link__label">{o.label}</span>
+        </label>
+      </template>
+    </div>
+  </fieldset>
+</template>

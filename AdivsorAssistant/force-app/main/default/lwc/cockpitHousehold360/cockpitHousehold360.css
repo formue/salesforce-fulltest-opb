@@ -1,0 +1,362 @@
+/* Standard look: the record page header, slds-card and SLDS tables carry the styling.
+   What is added here is framing — three buckets that group the sections, soft tiles for
+   the four figures, a soft-tinted header per section and a tone tint on the next step —
+   all on SLDS global styling hooks, so the tints follow the org theme and dark mode
+   (each palette hook has its own dark value). */
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.c360-h3 {
+  display: flex;
+  flex-direction: column;
+  gap: var(--slds-g-spacing-4, 1rem);
+  transition: opacity 0.15s ease;
+}
+
+/* Another household was picked and is loading: keep this one readable, dimmed. */
+.c360-h3_stale {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* ── Header ─────────────────────────────────────────────────────────────── */
+
+/* Framed like the buckets below it, so every block on the page has the same edge. */
+.c360-h3-head {
+  border: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-1, #e5e5e5);
+  border-radius: var(--slds-g-radius-border-3, 0.75rem);
+}
+
+.c360-h3-head__meta {
+  gap: var(--slds-g-spacing-2, 0.5rem);
+  margin-top: var(--slds-g-spacing-1, 0.25rem);
+}
+
+.c360-h3-health__icon {
+  margin-right: var(--slds-g-spacing-1, 0.25rem);
+}
+
+.c360-h3-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--slds-g-spacing-3, 0.75rem);
+  margin-top: var(--slds-g-spacing-4, 1rem);
+}
+
+/* The four figures on soft tiles, as in the mockup, rather than bare header fields. */
+.c360-h3-stat {
+  min-width: 0;
+  padding: var(--slds-g-spacing-2, 0.5rem) var(--slds-g-spacing-3, 0.75rem);
+  border-radius: var(--slds-g-radius-border-2, 0.25rem);
+  background: var(--slds-g-color-surface-1, #ffffff);
+  border: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-palette-blue-90, #d8e6fe);
+}
+
+.c360-h3-stat__label {
+  margin-bottom: var(--slds-g-spacing-1, 0.25rem);
+}
+
+/* ── Buckets: one framed group per area ─────────────────────────────────── */
+
+.c360-bucket {
+  padding: var(--slds-g-spacing-3, 0.75rem) var(--slds-g-spacing-4, 1rem)
+    var(--slds-g-spacing-4, 1rem);
+  border: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-1, #e5e5e5);
+  border-radius: var(--slds-g-radius-border-3, 0.75rem);
+  background: var(--slds-g-color-surface-container-2, #f3f3f3);
+}
+
+.c360-bucket__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--slds-g-spacing-2, 0.5rem);
+  margin-bottom: var(--slds-g-spacing-3, 0.75rem);
+}
+
+.c360-bucket__title {
+  margin: 0;
+  color: var(--slds-g-color-on-surface-3, #181818);
+}
+
+.c360-bucket__summary {
+  margin: 0 0 0 auto;
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
+}
+
+/* Two cards side by side when there is room, stacked when there is not. Each bucket
+   holds exactly two cards, so auto-fit never makes a third column. 22rem has no sizing
+   hook; it is the narrowest a section's table stays readable at. */
+.c360-bucket__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  gap: var(--slds-g-spacing-3, 0.75rem);
+  align-items: stretch;
+}
+
+/* ── What to do next: tinted by how urgent it is ────────────────────────── */
+
+.c360-h3-next {
+  padding: var(--slds-g-spacing-3, 0.75rem) var(--slds-g-spacing-4, 1rem);
+  border-radius: var(--slds-g-radius-border-2, 0.25rem);
+  border: var(--slds-g-sizing-border-1, 1px) solid var(--c360-next-edge);
+  border-left: var(--slds-g-sizing-border-4, 4px) solid var(--c360-next-bar);
+  background: var(--c360-next-tint);
+  color: var(--slds-g-color-on-surface-3, #181818);
+}
+
+.c360-h3-next_critical {
+  --c360-next-tint: var(--slds-g-color-palette-red-95, #fef1ee);
+  --c360-next-edge: var(--slds-g-color-palette-red-90, #feded8);
+  --c360-next-bar: var(--slds-g-color-error-1, #b60554);
+}
+
+.c360-h3-next_warning {
+  --c360-next-tint: var(--slds-g-color-palette-orange-95, #fff1ea);
+  --c360-next-edge: var(--slds-g-color-palette-orange-90, #fedfd0);
+  --c360-next-bar: var(--slds-g-color-warning-1, #8c4b02);
+}
+
+.c360-h3-next_info {
+  --c360-next-tint: var(--slds-g-color-palette-blue-95, #eef4ff);
+  --c360-next-edge: var(--slds-g-color-palette-blue-90, #d8e6fe);
+  --c360-next-bar: var(--slds-g-color-accent-1, #0176d3);
+}
+
+.c360-h3-next_success {
+  --c360-next-tint: var(--slds-g-color-palette-green-95, #ebf7e6);
+  --c360-next-edge: var(--slds-g-color-palette-green-90, #cdefc4);
+  --c360-next-bar: var(--slds-g-color-success-1, #056764);
+}
+
+.c360-h3-next__body {
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
+}
+
+.c360-h3-ai {
+  display: block;
+  margin-top: var(--slds-g-spacing-3, 0.75rem);
+}
+
+/* ── Sections: a standard card with a soft-tinted header ────────────────── */
+
+/* No overflow clipping: the tinted header takes the card's top corners itself, so
+   nothing inside it (the section icon) is cut by the rounded corner. */
+.c360-sec {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  border: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-1, #e5e5e5);
+  border-radius: var(--slds-g-radius-border-3, 0.75rem);
+  --c360-sec-tint: var(--slds-g-color-surface-container-2, #f3f3f3);
+  --c360-sec-edge: var(--slds-g-color-border-1, #e5e5e5);
+}
+
+.c360-sec_accounts {
+  --c360-sec-tint: var(--slds-g-color-palette-blue-95, #eef4ff);
+  --c360-sec-edge: var(--slds-g-color-palette-blue-90, #d8e6fe);
+}
+
+.c360-sec_opps {
+  --c360-sec-tint: var(--slds-g-color-palette-green-95, #ebf7e6);
+  --c360-sec-edge: var(--slds-g-color-palette-green-90, #cdefc4);
+}
+
+.c360-sec_activity {
+  --c360-sec-tint: var(--slds-g-color-palette-purple-95, #f6f2fb);
+  --c360-sec-edge: var(--slds-g-color-palette-purple-90, #ece1f9);
+}
+
+.c360-sec_tasks {
+  --c360-sec-tint: var(--slds-g-color-palette-orange-95, #fff1ea);
+  --c360-sec-edge: var(--slds-g-color-palette-orange-90, #fedfd0);
+}
+
+/* Two classes, so this wins over the SLDS card header's own spacing. */
+.c360-sec > .c360-sec__head {
+  margin: 0;
+  padding: var(--slds-g-spacing-3, 0.75rem) var(--slds-g-spacing-4, 1rem);
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+  align-items: center;
+  gap: var(--slds-g-spacing-2, 0.5rem);
+  background: var(--c360-sec-tint);
+  border-bottom: var(--slds-g-sizing-border-1, 1px) solid var(--c360-sec-edge);
+}
+
+.c360-sec__title {
+  color: var(--slds-g-color-on-surface-3, #181818);
+}
+
+/* Room at the bottom, so the last table row stays clear of the rounded corner. */
+.c360-sec__body {
+  flex: 1 1 auto;
+  margin: 0;
+  padding: var(--slds-g-spacing-2, 0.5rem) 0;
+}
+
+/* Lists and cards inside a section get the card's side padding; tables run edge to
+   edge, as in a standard related list. */
+.c360-sec__body_inner,
+.c360-sec__pad,
+.c360-sec__body .c360-h3-subhead,
+.c360-sec__body > .c360-h3-foot,
+.c360-sec__body > .c360-h3-empty {
+  padding-left: var(--slds-g-spacing-4, 1rem);
+  padding-right: var(--slds-g-spacing-4, 1rem);
+}
+
+.c360-sec__body_inner {
+  padding-bottom: var(--slds-g-spacing-3, 0.75rem);
+}
+
+/* The footer sits at the bottom, so two cards side by side line up. */
+.c360-sec__foot {
+  margin: auto 0 0;
+  padding: var(--slds-g-spacing-2, 0.5rem);
+  text-align: center;
+  border-top: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-1, #e5e5e5);
+}
+
+/* Overdue work on the tasks header reads red; the words carry it too. */
+.c360-sec__badge[data-tone="overdue"] {
+  color: var(--slds-g-color-error-1, #b60554);
+}
+
+/* ── Tables inside a half-width card ────────────────────────────────────── */
+
+.c360-h3-table {
+  table-layout: fixed;
+}
+
+.c360-h3-accounts th:nth-child(1) {
+  width: 30%;
+}
+
+.c360-h3-accounts th:nth-child(2) {
+  width: 28%;
+}
+
+.c360-h3-accounts th:nth-child(3) {
+  width: 22%;
+}
+
+.c360-h3-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.c360-h3-status {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Subjects wrap rather than being cut; what is underneath them truncates. */
+.c360-h3-cell-wrap {
+  white-space: normal;
+}
+
+.c360-h3-col-check {
+  width: 2.5rem;
+}
+
+.c360-h3-col-date {
+  width: 11rem;
+}
+
+.c360-h3-subhead {
+  margin: var(--slds-g-spacing-2, 0.5rem) 0;
+}
+
+.c360-h3-table + .c360-h3-subhead {
+  margin-top: var(--slds-g-spacing-4, 1rem);
+}
+
+.c360-h3-oppcard {
+  display: block;
+}
+
+.c360-h3-oppcard + .c360-h3-oppcard {
+  margin-top: var(--slds-g-spacing-2, 0.5rem);
+}
+
+/* Text-button links inside lists and tables: left-aligned, not centred. */
+.c360-h3-link {
+  text-align: left;
+  white-space: normal;
+  max-width: 100%;
+}
+
+.c360-h3-accounts .c360-h3-link {
+  white-space: nowrap;
+}
+
+.c360-h3-timeline__item .c360-h3-link {
+  font-weight: var(--slds-g-font-weight-7, 700);
+}
+
+.c360-h3-duebtn {
+  white-space: nowrap;
+  color: var(--slds-g-color-on-surface-2, #2e2e2e);
+}
+
+.c360-h3-duebtn__icon {
+  margin-left: var(--slds-g-spacing-1, 0.25rem);
+  opacity: 0.6;
+}
+
+.c360-h3-duebtn:hover .c360-h3-duebtn__icon,
+.c360-h3-duebtn:focus-visible .c360-h3-duebtn__icon {
+  opacity: 1;
+}
+
+.c360-h3-dateedit {
+  padding: var(--slds-g-spacing-1, 0.25rem) 0;
+  white-space: normal;
+}
+
+.c360-h3-dateedit__actions {
+  display: flex;
+  gap: var(--slds-g-spacing-2, 0.5rem);
+  margin-top: var(--slds-g-spacing-2, 0.5rem);
+}
+
+.c360-h3-error {
+  margin: var(--slds-g-spacing-2, 0.5rem) 0;
+}
+
+.c360-h3-foot {
+  margin-top: var(--slds-g-spacing-2, 0.5rem);
+}
+
+.c360-h3-empty {
+  padding-top: var(--slds-g-spacing-3, 0.75rem);
+  padding-bottom: var(--slds-g-spacing-3, 0.75rem);
+}
+
+/* ── States ─────────────────────────────────────────────────────────────── */
+
+.c360-h3-state {
+  background: var(--slds-g-color-surface-1, #ffffff);
+}
+
+/* First-load stencil: fixed heights, so the layout does not jump when data lands. */
+.c360-h3-skel {
+  height: 14rem;
+  border-radius: var(--slds-g-radius-border-3, 0.75rem);
+  background: var(--slds-g-color-surface-container-2, #ececec);
+}
+
+.c360-h3-skel_head {
+  height: 9rem;
+}

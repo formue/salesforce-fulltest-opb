@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <isExposed>false</isExposed>
+    <description
+  >Advisor 360 Cockpit: on-request AI briefing for one household, via the Household_AI_Summary_Generate flow and the Household AI Summary prompt template.</description>
+</LightningComponentBundle>

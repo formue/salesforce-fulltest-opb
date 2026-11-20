@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <isExposed>false</isExposed>
+    <masterLabel>Cockpit Household 360</masterLabel>
+    <description
+  >One household on one screen: members and accounts, open opportunities, activity timeline, tasks and meetings, for the Advisor 360 Cockpit.</description>
+</LightningComponentBundle>

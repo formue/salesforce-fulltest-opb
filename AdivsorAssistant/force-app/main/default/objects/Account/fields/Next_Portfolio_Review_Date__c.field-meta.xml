@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Next_Portfolio_Review_Date__c</fullName>
+    <description
+  >Date of the household's next scheduled portfolio review. Set by advisors on the household record and, from slice 3, by the Log_Client_Touchpoint screen flow; read by the advisorCockpit360 watchlist to flag reviews that are due or overdue.</description>
+    <externalId>false</externalId>
+    <inlineHelpText
+  >When the next portfolio review is scheduled for this household. Leave blank if nothing is booked.</inlineHelpText>
+    <label>Next Portfolio Review Date</label>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Date</type>
+</CustomField>

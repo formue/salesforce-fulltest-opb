@@ -1,0 +1,36 @@
+/* Standard base components (search, combobox, button-style radio groups, button icon)
+   carry the controls. This file only frames the bar like the other cockpit panels and
+   lays the controls out in one wrapping row. */
+
+.c360-bar {
+  padding: var(--slds-g-spacing-3, 0.75rem) var(--slds-g-spacing-4, 1rem);
+  border: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-1, #e5e5e5);
+  border-radius: var(--slds-g-radius-border-3, 0.75rem);
+  background: var(--slds-g-color-surface-container-1, #ffffff);
+}
+
+.c360-bar__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--slds-g-spacing-3, 0.75rem);
+  align-items: flex-end;
+}
+
+/* 18rem and 12rem have no sizing hook; they keep the search usable when the row wraps. */
+.c360-bar__search {
+  flex: 1 1 18rem;
+  min-width: 12rem;
+}
+
+.c360-bar__viewas {
+  flex: 0 1 18rem;
+  min-width: 12rem;
+}
+
+.c360-bar__toggles {
+  display: flex;
+  gap: var(--slds-g-spacing-2, 0.5rem);
+  align-items: center;
+  flex-wrap: wrap;
+}

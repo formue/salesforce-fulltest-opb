@@ -1,0 +1,114 @@
+/* Full strip: one tile per figure, framed like the figures in the Household 360 header.
+   9.5rem has no sizing hook; it is the narrowest a figure stays on one line. */
+.c360-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: var(--slds-g-spacing-3, 0.75rem);
+}
+
+.c360-kpi {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--slds-g-spacing-1, 0.25rem);
+  text-align: left;
+  padding: var(--slds-g-spacing-3, 0.75rem) var(--slds-g-spacing-4, 1rem);
+  border: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-1, #e5e5e5);
+  border-radius: var(--slds-g-radius-border-3, 0.75rem);
+  background: var(--slds-g-color-surface-container-1, #ffffff);
+  overflow: hidden;
+}
+
+/* A colour bar carries the category without tinting the whole tile, which keeps the
+   numbers readable and the strip from looking like a set of warnings. The bars are
+   decoration, not state, so they come from the palette. */
+.c360-kpi::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--slds-g-sizing-border-4, 4px);
+  background: var(--c360-kpi-bar, #0176d3);
+}
+
+.c360-kpi_blue {
+  --c360-kpi-bar: var(--slds-g-color-palette-blue-50, #0176d3);
+}
+.c360-kpi_amber {
+  --c360-kpi-bar: var(--slds-g-color-palette-orange-60, #fe9339);
+}
+.c360-kpi_red {
+  --c360-kpi-bar: var(--slds-g-color-palette-red-50, #ea001e);
+}
+.c360-kpi_purple {
+  --c360-kpi-bar: var(--slds-g-color-palette-purple-50, #9050e9);
+}
+.c360-kpi_teal {
+  --c360-kpi-bar: var(--slds-g-color-palette-teal-60, #06a59a);
+}
+.c360-kpi_green {
+  --c360-kpi-bar: var(--slds-g-color-palette-green-50, #2e844a);
+}
+
+/* The label and its help icon side by side, centred on one line. Left inline, the
+   help button's own box sat over the end of the uppercase label. */
+.c360-kpi__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--slds-g-spacing-1, 0.25rem);
+  white-space: nowrap;
+  font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.c360-kpi__help {
+  display: inline-flex;
+  line-height: 1;
+}
+
+.c360-kpi__value {
+  font-size: 1.55rem;
+  font-weight: var(--slds-g-font-weight-7, 700);
+  line-height: 1.15;
+  color: var(--slds-g-color-on-surface-3, #181818);
+}
+
+.c360-kpi-loading {
+  position: relative;
+  min-height: var(--slds-g-sizing-12, 5rem);
+}
+
+/* Compact: one quiet line, for views whose headline already states the big number.
+   It sits in its own framed bar with inner padding, like the panels below it, so the
+   first label never starts on the page edge. */
+.c360-kpis_compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--slds-g-spacing-2, 0.5rem) var(--slds-g-spacing-6, 1.5rem);
+  padding: var(--slds-g-spacing-2, 0.5rem) var(--slds-g-spacing-4, 1rem);
+  border: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-1, #e5e5e5);
+  border-radius: var(--slds-g-radius-border-3, 0.75rem);
+  background: var(--slds-g-color-surface-container-1, #ffffff);
+}
+
+.c360-kpis_compact .c360-kpi {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  overflow: visible;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--slds-g-spacing-2, 0.5rem);
+}
+
+.c360-kpis_compact .c360-kpi::before {
+  display: none;
+}
+
+.c360-kpis_compact .c360-kpi__value {
+  font-size: 0.95rem;
+}

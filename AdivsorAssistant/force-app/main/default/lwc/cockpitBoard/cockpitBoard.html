@@ -1,0 +1,181 @@
+<template>
+  <template lwc:if={loading}>
+    <div class="c360-board-loading">
+      <lightning-spinner
+        alternative-text="Loading the board"
+        size="small"
+      ></lightning-spinner>
+    </div>
+  </template>
+
+  <template lwc:elseif={hasError}>
+    <div class="slds-text-color_error slds-p-around_medium" role="alert">
+      {error}
+    </div>
+  </template>
+
+  <template lwc:elseif={showColumns}>
+    <div class="slds-grid slds-wrap slds-gutters_x-small">
+      <!-- Prospects -->
+      <div class="slds-col slds-size_1-of-1 slds-large-size_1-of-3">
+        <section class="c360-col c360-col_prospects">
+          <header class="c360-col__head">
+            <h2 class="slds-card__header-title c360-col__title">
+              {labels.prospects}
+              <span class="slds-badge slds-badge_lightest c360-count"
+                >{prospectTotal}</span
+              >
+            </h2>
+            <p class="slds-text-body_small slds-text-color_weak c360-col__hint">
+              {labels.prospectsHint}
+            </p>
+            <template lwc:if={prospectCapped}>
+              <p class="c360-col__capped">{prospectCapped}</p>
+            </template>
+          </header>
+          <div class="c360-col__body">
+            <template lwc:if={prospectEmpty}>
+              <p class="c360-empty">{prospectEmpty}</p>
+            </template>
+            <template for:each={prospects} for:item="p">
+              <a
+                key={p.key}
+                href={p.url}
+                class="c360-card"
+                data-type="prospect"
+                data-id={p.id}
+                onclick={handleCardClick}
+              >
+                <span class="c360-avatar c360-avatar_lead" aria-hidden="true"
+                  >{p.initials}</span
+                >
+                <span class="c360-card__main">
+                  <span class="c360-card__title">{p.name}</span>
+                  <span class="c360-card__sub">{p.company}</span>
+                  <span class="c360-card__meta">
+                    <span class={p.statusClass}>{p.statusLabel}</span>
+                    <template lwc:if={p.isHot}>
+                      <span class="slds-badge c360-chip c360-chip_hot"
+                        >Hot</span
+                      >
+                    </template>
+                    <span class="c360-muted">{p.status}</span>
+                  </span>
+                </span>
+                <span class="c360-card__right">{p.ageText}</span>
+              </a>
+            </template>
+          </div>
+        </section>
+      </div>
+
+      <!-- Households -->
+      <div class="slds-col slds-size_1-of-1 slds-large-size_1-of-3">
+        <section class="c360-col c360-col_households">
+          <header class="c360-col__head">
+            <h2 class="slds-card__header-title c360-col__title">
+              {labels.households}
+              <span class="slds-badge slds-badge_lightest c360-count"
+                >{householdTotal}</span
+              >
+            </h2>
+            <p class="slds-text-body_small slds-text-color_weak c360-col__hint">
+              {labels.householdsHint}
+            </p>
+            <template lwc:if={householdCapped}>
+              <p class="c360-col__capped">{householdCapped}</p>
+            </template>
+          </header>
+          <div class="c360-col__body">
+            <template lwc:if={householdEmpty}>
+              <p class="c360-empty">{householdEmpty}</p>
+            </template>
+            <template for:each={households} for:item="h">
+              <a
+                key={h.key}
+                href={h.householdUrl}
+                class="c360-card"
+                data-type="household"
+                data-id={h.householdId}
+                onclick={handleCardClick}
+              >
+                <span
+                  class="c360-avatar c360-avatar_household"
+                  aria-hidden="true"
+                  >{h.initials}</span
+                >
+                <span class="c360-card__main">
+                  <span class="c360-card__title">{h.name}</span>
+                  <span class="c360-card__sub">{h.recencyText}</span>
+                  <span class="c360-card__meta">
+                    <span class={h.statusClass}>{h.statusLabel}</span>
+                    <template lwc:if={h.mandateText}>
+                      <span class="slds-badge c360-chip c360-chip_mandate"
+                        >{h.mandateText}</span
+                      >
+                    </template>
+                  </span>
+                </span>
+              </a>
+            </template>
+          </div>
+        </section>
+      </div>
+
+      <!-- Mandates -->
+      <div class="slds-col slds-size_1-of-1 slds-large-size_1-of-3">
+        <section class="c360-col c360-col_mandates">
+          <header class="c360-col__head">
+            <h2 class="slds-card__header-title c360-col__title">
+              {labels.mandates}
+              <span class="slds-badge slds-badge_lightest c360-count"
+                >{mandateTotal}</span
+              >
+            </h2>
+            <p class="slds-text-body_small slds-text-color_weak c360-col__hint">
+              {labels.mandatesHint}
+            </p>
+            <template lwc:if={mandateCapped}>
+              <p class="c360-col__capped">{mandateCapped}</p>
+            </template>
+          </header>
+          <div class="c360-col__body">
+            <template lwc:if={mandateEmpty}>
+              <p class="c360-empty">{mandateEmpty}</p>
+            </template>
+            <template for:each={mandates} for:item="m">
+              <a
+                key={m.key}
+                href={m.url}
+                class="c360-card"
+                data-type="mandate"
+                data-id={m.id}
+                onclick={handleCardClick}
+              >
+                <span class="c360-avatar c360-avatar_mandate" aria-hidden="true"
+                  >★</span
+                >
+                <span class="c360-card__main">
+                  <span class="c360-card__title">{m.name}</span>
+                  <span class="c360-card__sub">
+                    <template lwc:if={m.hasAccount}>{m.accountName}</template>
+                    <template lwc:else>{labels.noAccount}</template>
+                  </span>
+                  <span class="c360-card__meta">
+                    <span class="slds-badge c360-chip c360-chip_stage"
+                      >{m.stage}</span
+                    >
+                    <span class={m.closeClass}>{m.closeText}</span>
+                  </span>
+                </span>
+                <span class="c360-card__right c360-card__amount"
+                  >{m.amountText}</span
+                >
+              </a>
+            </template>
+          </div>
+        </section>
+      </div>
+    </div>
+  </template>
+</template>

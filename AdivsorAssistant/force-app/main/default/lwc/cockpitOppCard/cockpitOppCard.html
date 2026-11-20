@@ -1,0 +1,125 @@
+<template>
+  <article class="slds-box slds-box_x-small c360-oc">
+    <div
+      class="slds-grid slds-grid_align-spread slds-grid_vertical-align-center"
+    >
+      <div class="slds-has-flexi-truncate">
+        <h3 class="slds-text-heading_small slds-truncate">
+          <button
+            type="button"
+            class="slds-button c360-oc__name"
+            title={opp.name}
+            onclick={handleOpen}
+          >
+            {opp.name}
+          </button>
+        </h3>
+        <template lwc:if={metaText}>
+          <p class="slds-text-body_small slds-text-color_weak c360-oc__meta">
+            {metaText}
+          </p>
+        </template>
+      </div>
+      <div class="slds-no-flex slds-grid slds-grid_vertical-align-center">
+        <template lwc:if={amountText}>
+          <span class="slds-text-heading_small c360-oc__amount"
+            >{amountText}</span
+          >
+        </template>
+        <span class="slds-badge slds-badge_lightest c360-oc-chip">
+          <lightning-icon
+            alternative-text=""
+            class="c360-oc-chip__icon"
+            icon-name={closeChip.icon}
+            variant={closeChip.variant}
+            size="xx-small"
+          ></lightning-icon>
+          <span class="c360-oc-chip__text">{closeChip.text}</span>
+        </span>
+      </div>
+    </div>
+
+    <!-- The standard sales path, over this deal's own open stages. -->
+    <div class="c360-oc__path">
+      <template lwc:if={hasPath}>
+        <lightning-progress-indicator
+          type="path"
+          variant="base"
+          current-step={opp.stage}
+        >
+          <template for:each={openStages} for:item="s">
+            <lightning-progress-step
+              key={s.value}
+              label={s.label}
+              value={s.value}
+            ></lightning-progress-step>
+          </template>
+        </lightning-progress-indicator>
+      </template>
+      <template lwc:else>
+        <p class="slds-text-body_small">
+          {labels.stage}: <strong>{opp.stage}</strong>
+        </p>
+      </template>
+    </div>
+
+    <template lwc:if={isEditing}>
+      <div class="c360-oc-editor" onkeydown={handleEditorKeydown}>
+        <template lwc:if={isEditingStage}>
+          <lightning-combobox
+            class="c360-oc-editor__field"
+            label={labels.stage}
+            value={draftStage}
+            options={stageOptions}
+            disabled={saving}
+            onchange={handleStageDraft}
+          ></lightning-combobox>
+        </template>
+        <template lwc:if={isEditingClose}>
+          <lightning-input
+            class="c360-oc-editor__field"
+            type="date"
+            label={labels.closeDate}
+            value={draftClose}
+            disabled={saving}
+            onchange={handleCloseDraft}
+          ></lightning-input>
+        </template>
+        <template lwc:if={saveError}>
+          <p class="slds-text-color_error c360-oc-editor__error" role="alert">
+            {saveError}
+          </p>
+        </template>
+        <div class="c360-oc__actions">
+          <lightning-button
+            label={labels.cancel}
+            disabled={saving}
+            onclick={handleCancel}
+          ></lightning-button>
+          <lightning-button
+            variant="brand"
+            label={labels.save}
+            disabled={saveDisabled}
+            onclick={handleSave}
+          ></lightning-button>
+        </div>
+      </div>
+    </template>
+    <template lwc:else>
+      <div class="c360-oc__actions">
+        <template lwc:if={hasStageOptions}>
+          <lightning-button
+            label={labels.moveStage}
+            data-action="stage"
+            onclick={handleMoveStage}
+          ></lightning-button>
+        </template>
+        <lightning-button
+          label={labels.updateClose}
+          data-action="close"
+          onclick={handleUpdateClose}
+        ></lightning-button>
+      </div>
+    </template>
+  </article>
+</template>

@@ -1,0 +1,59 @@
+<template>
+  <div class="c360-bar">
+    <div class="c360-bar__row">
+      <div class="c360-bar__search">
+        <lightning-input
+          type="search"
+          label={labels.search}
+          variant="label-hidden"
+          placeholder={labels.searchPlaceholder}
+          value={searchTerm}
+          onchange={handleSearch}
+        ></lightning-input>
+      </div>
+
+      <template lwc:if={canViewAny}>
+        <div class="c360-bar__viewas">
+          <lightning-combobox
+            label={labels.viewAs}
+            value={advisorId}
+            options={advisorOptions}
+            field-level-help={labels.viewAsHint}
+            onchange={handleAdvisor}
+          ></lightning-combobox>
+        </div>
+      </template>
+
+      <div class="c360-bar__toggles">
+        <lightning-radio-group
+          name="cockpitScope"
+          label={labels.scopeLegend}
+          variant="label-hidden"
+          type="button"
+          options={scopeOptions}
+          value={scope}
+          onchange={handleScope}
+        ></lightning-radio-group>
+        <!-- Reaching for the view toggle is a strong signal a switch is coming, so warm
+             the likeliest next view then rather than on a blanket timer. -->
+        <span onmouseenter={handleViewIntent} onfocusin={handleViewIntent}>
+          <lightning-radio-group
+            name="cockpitView"
+            label={labels.viewLegend}
+            variant="label-hidden"
+            type="button"
+            options={viewOptions}
+            value={view}
+            onchange={handleView}
+          ></lightning-radio-group>
+        </span>
+        <lightning-button-icon
+          icon-name="utility:refresh"
+          alternative-text={labels.refresh}
+          title={labels.refresh}
+          onclick={handleRefresh}
+        ></lightning-button-icon>
+      </div>
+    </div>
+  </div>
+</template>

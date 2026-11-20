@@ -1,0 +1,102 @@
+<template>
+  <template lwc:if={open}>
+    <!-- The standard SLDS modal blueprint. The outer div keeps the keydown handler for
+         Escape and the focus trap. -->
+    <div class="c360-modal" onkeydown={handleKeydown}>
+      <section
+        class="slds-modal slds-fade-in-open c360-modal__box"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="taskedit-title"
+      >
+        <div class="slds-modal__container">
+          <header class="slds-modal__header">
+            <h2
+              id="taskedit-title"
+              class="slds-modal__title slds-hyphenate c360-modal__title"
+            >
+              {labels.title}
+            </h2>
+            <p
+              class="slds-m-top_xx-small slds-text-body_small slds-text-color_weak c360-modal__help"
+            >
+              {labels.help}
+            </p>
+          </header>
+
+          <div class="slds-modal__content slds-p-around_medium">
+            <lightning-input
+              label={labels.subject}
+              value={subject}
+              disabled={saving}
+              onchange={handleSubject}
+            ></lightning-input>
+
+            <div class="c360-modal__row">
+              <lightning-combobox
+                label={labels.status}
+                value={status}
+                options={statusOptions}
+                disabled={saving}
+                onchange={handleStatus}
+              ></lightning-combobox>
+              <lightning-input
+                type="date"
+                label={labels.due}
+                value={dueDate}
+                disabled={saving}
+                onchange={handleDue}
+              ></lightning-input>
+            </div>
+
+            <lightning-record-picker
+              label={labels.owner}
+              object-api-name="User"
+              value={ownerId}
+              disabled={saving}
+              onchange={handleOwner}
+            ></lightning-record-picker>
+
+            <lightning-textarea
+              label={labels.notes}
+              value={notes}
+              disabled={saving}
+              onchange={handleNotes}
+            ></lightning-textarea>
+
+            <template lwc:if={validation}>
+              <p
+                class="slds-text-color_error slds-m-top_x-small c360-modal__error"
+                role="alert"
+              >
+                {validation}
+              </p>
+            </template>
+          </div>
+
+          <footer class="slds-modal__footer c360-modal__actions">
+            <lightning-button
+              label={labels.cancel}
+              disabled={saving}
+              onclick={handleCancel}
+            ></lightning-button>
+            <lightning-button
+              label={labels.complete}
+              class="slds-m-left_x-small"
+              disabled={saving}
+              onclick={handleComplete}
+            ></lightning-button>
+            <lightning-button
+              variant="brand"
+              label={labels.save}
+              class="slds-m-left_x-small"
+              disabled={saving}
+              onclick={handleSave}
+            ></lightning-button>
+          </footer>
+        </div>
+      </section>
+      <div class="slds-backdrop slds-backdrop_open" role="presentation"></div>
+    </div>
+  </template>
+</template>

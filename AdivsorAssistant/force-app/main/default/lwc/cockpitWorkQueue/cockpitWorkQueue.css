@@ -1,0 +1,301 @@
+/* "This week" in the same framing language as Household 360: a soft grey bucket, one
+   white card per group with a soft-tinted header, neutral rows with a blue selected
+   state, SLDS badges for the record type. All on SLDS 2 global styling hooks; the
+   palette tints have their own dark-mode values. */
+
+.c360-queue {
+  padding: var(--slds-g-spacing-3, 0.75rem) var(--slds-g-spacing-4, 1rem)
+    var(--slds-g-spacing-4, 1rem);
+  border: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-1, #e5e5e5);
+  border-radius: var(--slds-g-radius-border-3, 0.75rem);
+  background: var(--slds-g-color-surface-container-2, #f3f3f3);
+}
+
+.c360-queue__head {
+  display: flex;
+  gap: var(--slds-g-spacing-4, 1rem);
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: var(--slds-g-spacing-3, 0.75rem);
+}
+
+.c360-queue__title {
+  color: var(--slds-g-color-on-surface-3, #181818);
+}
+
+.c360-queue__sub {
+  margin-top: var(--slds-g-spacing-1, 0.25rem);
+}
+
+/* 11rem has no sizing hook; it keeps the progress label on one line. */
+.c360-queue__progress {
+  margin-left: auto;
+  min-width: 11rem;
+}
+
+.c360-queue__progress-label {
+  color: var(--slds-g-color-on-surface-2, #2e2e2e);
+  white-space: nowrap;
+  text-align: right;
+}
+
+.c360-bar {
+  height: var(--slds-g-sizing-2, 0.5rem);
+  margin-top: var(--slds-g-spacing-1, 0.25rem);
+  border-radius: var(--slds-g-radius-border-pill, 999px);
+  background: var(--slds-g-color-surface-container-3, #e5e5e5);
+  overflow: hidden;
+}
+
+.c360-bar__fill {
+  height: 100%;
+  border-radius: var(--slds-g-radius-border-pill, 999px);
+  background: var(--slds-g-color-accent-container-1, #0176d3);
+  transition: width 0.25s ease;
+}
+
+.c360-queue__loading {
+  position: relative;
+  min-height: var(--slds-g-sizing-13, 10rem);
+}
+
+.c360-queue__clear {
+  color: var(--slds-g-color-success-1, #2e844a);
+}
+
+/* Group filter: neutral pills; the chosen one takes the brand fill, the same as the
+   selected option of the view switcher above it. */
+.c360-chips {
+  display: flex;
+  gap: var(--slds-g-spacing-2, 0.5rem);
+  flex-wrap: wrap;
+  margin-bottom: var(--slds-g-spacing-3, 0.75rem);
+}
+
+.c360-chipbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--slds-g-spacing-2, 0.5rem);
+  padding: var(--slds-g-spacing-1, 0.25rem) var(--slds-g-spacing-3, 0.75rem);
+  border: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-2, #c9c9c9);
+  border-radius: var(--slds-g-radius-border-pill, 999px);
+  background: var(--slds-g-color-surface-container-1, #ffffff);
+  font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
+  color: var(--slds-g-color-on-surface-2, #2e2e2e);
+  cursor: pointer;
+}
+
+.c360-chipbtn:hover {
+  background: var(--slds-g-color-surface-container-2, #f3f3f3);
+}
+
+.c360-chipbtn:focus-visible {
+  outline: var(--slds-g-sizing-border-2, 2px) solid
+    var(--slds-g-color-border-accent-1, #0176d3);
+  outline-offset: var(--slds-g-sizing-border-2, 2px);
+}
+
+.c360-chipbtn_active,
+.c360-chipbtn_active:hover {
+  border-color: var(--slds-g-color-accent-container-1, #0176d3);
+  background: var(--slds-g-color-accent-container-1, #0176d3);
+  color: var(--slds-g-color-on-accent-1, #ffffff);
+  font-weight: var(--slds-g-font-weight-6, 600);
+}
+
+.c360-chipbtn__n {
+  opacity: 0.85;
+}
+
+/* ── Group cards ────────────────────────────────────────────────────────── */
+
+.c360-qgroup {
+  margin-bottom: var(--slds-g-spacing-3, 0.75rem);
+  padding-bottom: var(--slds-g-spacing-1, 0.25rem);
+  border: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-1, #e5e5e5);
+  border-radius: var(--slds-g-radius-border-3, 0.75rem);
+  background: var(--slds-g-color-surface-container-1, #ffffff);
+}
+
+.c360-qgroup:last-child {
+  margin-bottom: 0;
+}
+
+.c360-qgroup__head {
+  display: flex;
+  gap: var(--slds-g-spacing-2, 0.5rem);
+  align-items: baseline;
+  flex-wrap: wrap;
+  padding: var(--slds-g-spacing-2, 0.5rem) var(--slds-g-spacing-4, 1rem);
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+  border-bottom: var(--slds-g-sizing-border-1, 1px) solid
+    var(--c360-group-edge, #d8e6fe);
+  background: var(--c360-group-tint, #eef4ff);
+}
+
+.c360-qgroup_blue {
+  --c360-group-tint: var(--slds-g-color-palette-blue-95, #eef4ff);
+  --c360-group-edge: var(--slds-g-color-palette-blue-90, #d8e6fe);
+}
+.c360-qgroup_green {
+  --c360-group-tint: var(--slds-g-color-palette-green-95, #ebf7e6);
+  --c360-group-edge: var(--slds-g-color-palette-green-90, #cdefc4);
+}
+.c360-qgroup_purple {
+  --c360-group-tint: var(--slds-g-color-palette-purple-95, #f6f2fb);
+  --c360-group-edge: var(--slds-g-color-palette-purple-90, #ece1f9);
+}
+.c360-qgroup_orange {
+  --c360-group-tint: var(--slds-g-color-palette-orange-95, #fef1ec);
+  --c360-group-edge: var(--slds-g-color-palette-orange-90, #ffdfd1);
+}
+
+.c360-qgroup__title {
+  color: var(--slds-g-color-on-surface-3, #181818);
+}
+
+.c360-qgroup__sub {
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
+}
+
+.c360-qgroup__items {
+  list-style: none;
+}
+
+/* ── Rows ───────────────────────────────────────────────────────────────── */
+
+.c360-qitem {
+  display: flex;
+  gap: var(--slds-g-spacing-3, 0.75rem);
+  align-items: center;
+  padding: 0 var(--slds-g-spacing-4, 1rem) 0 var(--slds-g-spacing-3, 0.75rem);
+  border-bottom: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-1, #e5e5e5);
+  border-left: var(--slds-g-sizing-border-4, 4px) solid transparent;
+}
+
+li:last-child > .c360-qitem {
+  border-bottom: 0;
+}
+
+.c360-qitem:hover {
+  background: var(--slds-g-color-surface-container-2, #f3f3f3);
+}
+
+/* Selected: the same soft blue and brand bar as a selected household in Household 360.
+   Never an accent "container" fill — in SLDS 2 that is dark, meant for white text. */
+.c360-qitem_selected,
+.c360-qitem_selected:hover {
+  background: var(--slds-g-color-palette-blue-95, #eef4ff);
+  border-left-color: var(--slds-g-color-accent-1, #0176d3);
+}
+
+/* The row's clickable area as a real button, so it is reachable by keyboard. */
+.c360-qitem__select {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  gap: var(--slds-g-spacing-3, 0.75rem);
+  align-items: center;
+  padding: var(--slds-g-spacing-2, 0.5rem) 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+
+.c360-qitem__select:focus-visible {
+  outline: var(--slds-g-sizing-border-2, 2px) solid
+    var(--slds-g-color-border-accent-1, #0176d3);
+  outline-offset: calc(-1 * var(--slds-g-sizing-border-2, 2px));
+  border-radius: var(--slds-g-radius-border-1, 0.25rem);
+}
+
+.c360-qitem__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.c360-qitem__title {
+  font-size: var(--slds-g-font-scale-1, 0.875rem);
+  font-weight: var(--slds-g-font-weight-6, 600);
+  color: var(--slds-g-color-on-surface-3, #181818);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.c360-qitem__detail {
+  font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.c360-qitem__right {
+  flex: 0 0 auto;
+  text-align: right;
+}
+
+.c360-qitem__value {
+  display: block;
+  font-size: var(--slds-g-font-scale-base, 0.8125rem);
+  font-weight: var(--slds-g-font-weight-6, 600);
+  color: var(--slds-g-color-on-surface-3, #181818);
+  white-space: nowrap;
+}
+
+.c360-qitem__age {
+  display: block;
+  font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
+  color: var(--slds-g-color-error-1, #b91c1c);
+  white-space: nowrap;
+}
+
+/* A standard neutral button; only its flex behaviour is set here. */
+.c360-qitem__open {
+  flex: 0 0 auto;
+}
+
+/* ── Record-type badges: decoration, so palette tints with a 60-point text gap ─ */
+
+/* 4.6rem has no sizing hook; it lines the badges up in a column down the group. */
+.c360-tag {
+  flex: 0 0 auto;
+  min-width: 4.6rem;
+  justify-content: center;
+  margin: 0;
+}
+
+.c360-tag_mandate {
+  background: var(--slds-g-color-palette-green-90, #cdefc4);
+  color: var(--slds-g-color-palette-green-30, #194e31);
+}
+.c360-tag_household {
+  background: var(--slds-g-color-palette-blue-90, #d8e6fe);
+  color: var(--slds-g-color-palette-blue-30, #023248);
+}
+.c360-tag_lead {
+  background: var(--slds-g-color-palette-purple-90, #ece1f9);
+  color: var(--slds-g-color-palette-purple-30, #481a54);
+}
+.c360-tag_task {
+  background: var(--slds-g-color-palette-orange-90, #ffdfd1);
+  color: var(--slds-g-color-palette-orange-30, #5f3e02);
+}
+
+.c360-empty {
+  padding: var(--slds-g-spacing-6, 1.5rem) var(--slds-g-spacing-2, 0.5rem);
+  font-size: var(--slds-g-font-scale-base, 0.8125rem);
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
+  text-align: center;
+}

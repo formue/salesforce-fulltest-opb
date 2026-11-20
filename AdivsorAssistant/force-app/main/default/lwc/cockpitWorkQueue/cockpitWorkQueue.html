@@ -1,0 +1,123 @@
+<template>
+  <!-- Framed like a Household 360 bucket: a soft grey panel holding the greeting, the
+       progress and one white card per group, each with its own soft-tinted header. -->
+  <div class="c360-queue">
+    <header class="c360-queue__head">
+      <div class="slds-media slds-media_center">
+        <div class="slds-media__figure">
+          <lightning-icon
+            alternative-text=""
+            icon-name="standard:today"
+            size="small"
+          ></lightning-icon>
+        </div>
+        <div class="slds-media__body">
+          <h2 class="slds-text-heading_medium c360-queue__title">{headline}</h2>
+          <p class="slds-text-body_small slds-text-color_weak c360-queue__sub">
+            {labels.sub}
+          </p>
+        </div>
+      </div>
+      <div class="c360-queue__progress">
+        <p class="slds-text-body_small c360-queue__progress-label">
+          {progressText}
+        </p>
+        <div class="c360-bar" role="presentation">
+          <div class="c360-bar__fill" style={progressStyle}></div>
+        </div>
+      </div>
+    </header>
+
+    <template lwc:if={loading}>
+      <div class="c360-queue__loading">
+        <lightning-spinner
+          alternative-text={labels.loading}
+          size="small"
+        ></lightning-spinner>
+      </div>
+    </template>
+
+    <template lwc:elseif={error}>
+      <p class="c360-empty slds-text-color_error" role="alert">{error}</p>
+    </template>
+
+    <template lwc:elseif={showEmpty}>
+      <div class="c360-empty">
+        <p class="slds-text-heading_small c360-queue__clear">{labels.clear}</p>
+        <p>{labels.clearHelp}</p>
+      </div>
+    </template>
+
+    <template lwc:else>
+      <div class="c360-chips" role="group" aria-label={labels.all}>
+        <template for:each={groupChips} for:item="chip">
+          <button
+            key={chip.key}
+            type="button"
+            class={chip.cssClass}
+            data-key={chip.key}
+            aria-pressed={chip.isActive}
+            onclick={handleGroup}
+          >
+            {chip.label}
+            <span class="c360-chipbtn__n">{chip.count}</span>
+          </button>
+        </template>
+      </div>
+
+      <template for:each={groups} for:item="group">
+        <section key={group.key} class={group.cssClass}>
+          <header class="c360-qgroup__head">
+            <h3 class="slds-text-title_caps c360-qgroup__title">
+              {group.title}
+            </h3>
+            <span class="slds-text-body_small c360-qgroup__sub"
+              >{group.subtitle}</span
+            >
+          </header>
+          <ul class="c360-qgroup__items">
+            <template for:each={group.items} for:item="item">
+              <li key={item.key}>
+                <div class={item.cssClass} aria-current={item.ariaCurrent}>
+                  <!-- A button, not a clickable div, so a keyboard user can select the
+                       record into the panel rather than only reach "Open". -->
+                  <button
+                    type="button"
+                    class="c360-qitem__select"
+                    data-id={item.id}
+                    data-type={item.recordType}
+                    data-reason={item.reasonText}
+                    onclick={handleSelect}
+                  >
+                    <span class={item.typeClass}>{item.typeLabel}</span>
+                    <span class="c360-qitem__main">
+                      <span class="c360-qitem__title">{item.title}</span>
+                      <span class="c360-qitem__detail">{item.detail}</span>
+                    </span>
+                    <span class="c360-qitem__right">
+                      <template lwc:if={item.hasValue}>
+                        <span class="c360-qitem__value">{item.valueText}</span>
+                      </template>
+                      <span class="c360-qitem__age" title={item.ageTitle}
+                        >{item.ageText}</span
+                      >
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    class="slds-button slds-button_neutral c360-qitem__open"
+                    data-id={item.id}
+                    data-label={item.title}
+                    onclick={handleOpen}
+                  >
+                    {labels.open}
+                  </button>
+                </div>
+              </li>
+            </template>
+          </ul>
+        </section>
+      </template>
+    </template>
+  </div>
+</template>

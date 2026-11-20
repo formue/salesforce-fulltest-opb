@@ -1,0 +1,53 @@
+<template>
+  <template lwc:if={open}>
+    <!-- The standard SLDS modal blueprint, small size. The outer div keeps the keydown
+         handler for Escape and the focus trap. -->
+    <div class="c360-modal" onkeydown={handleKeydown}>
+      <section
+        class="slds-modal slds-modal_small slds-fade-in-open c360-modal__box"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="navconfirm-title"
+        aria-describedby="navconfirm-body"
+      >
+        <div class="slds-modal__container">
+          <header class="slds-modal__header">
+            <h2
+              id="navconfirm-title"
+              class="slds-modal__title slds-hyphenate c360-modal__title"
+            >
+              {labels.title}
+            </h2>
+          </header>
+          <div class="slds-modal__content slds-p-around_medium">
+            <p id="navconfirm-body" class="c360-modal__body">{bodyText}</p>
+          </div>
+          <footer class="slds-modal__footer c360-modal__actions">
+            <button
+              type="button"
+              class="slds-button slds-button_neutral c360-modal__btn"
+              onclick={handleCancel}
+            >
+              {labels.cancel}
+            </button>
+            <button
+              type="button"
+              class="slds-button slds-button_neutral c360-modal__btn"
+              onclick={handleHere}
+            >
+              {labels.here}
+            </button>
+            <button
+              type="button"
+              class="slds-button slds-button_brand c360-modal__btn c360-modal__primary"
+              onclick={handleNewTab}
+            >
+              {labels.newTab}
+            </button>
+          </footer>
+        </div>
+      </section>
+      <div class="slds-backdrop slds-backdrop_open" role="presentation"></div>
+    </div>
+  </template>
+</template>

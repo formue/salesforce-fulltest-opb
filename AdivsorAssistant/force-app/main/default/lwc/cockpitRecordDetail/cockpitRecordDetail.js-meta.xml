@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <isExposed>false</isExposed>
+    <masterLabel>Cockpit Record Detail</masterLabel>
+    <description
+  >Right-hand detail panel of the Advisor 360 Cockpit focus view.</description>
+</LightningComponentBundle>

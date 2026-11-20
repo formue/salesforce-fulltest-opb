@@ -1,0 +1,332 @@
+/* AI household briefing, in the standard Salesforce look: a plain bordered box, standard
+   button and badges, SLDS global styling hooks throughout. The sparkle icon and the
+   "AI-generated" footer are what mark it as written by the model, not a gradient. */
+
+:host {
+  display: block;
+}
+
+.c360-ai {
+  border: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-1, #e5e5e5);
+  border-radius: var(--slds-g-radius-border-2, 0.25rem);
+  padding: var(--slds-g-spacing-3, 0.75rem) var(--slds-g-spacing-4, 1rem);
+  background: var(--slds-g-color-surface-1, #ffffff);
+}
+
+/* ── Header ─────────────────────────────────────────────────────────────── */
+
+.c360-ai__head {
+  display: flex;
+  align-items: center;
+  gap: var(--slds-g-spacing-3, 0.75rem);
+}
+
+.c360-ai__mark {
+  flex: none;
+  display: inline-flex;
+}
+
+.c360-ai__ident {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.c360-ai__title {
+  margin: 0;
+  font-size: var(--slds-g-font-scale-1, 1rem);
+  font-weight: var(--slds-g-font-weight-bold, 700);
+  color: var(--slds-g-color-on-surface-3, #181818);
+}
+
+/* The heading is the toggle: big target, no button chrome. */
+.c360-ai__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--slds-g-spacing-1, 0.25rem);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.c360-ai__toggle:hover {
+  text-decoration: underline;
+}
+
+.c360-ai__toggle:focus-visible {
+  outline: var(--slds-g-sizing-border-2, 2px) solid
+    var(--slds-g-color-accent-1, #0176d3);
+  outline-offset: var(--slds-g-sizing-border-2, 2px);
+}
+
+.c360-ai_collapsed .c360-ai__chevron {
+  transform: rotate(-90deg);
+}
+
+.c360-ai__peek,
+.c360-ai__intro {
+  display: flex;
+  align-items: center;
+  gap: var(--slds-g-spacing-2, 0.5rem);
+  margin: var(--slds-g-spacing-1, 0.25rem) 0 0;
+  min-width: 0;
+  font-size: var(--slds-g-font-scale-neg-1, 0.8125rem);
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
+}
+
+.c360-ai__peek .c360-ai-health {
+  flex: none;
+}
+
+.c360-ai__peek-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.c360-ai__region[hidden] {
+  display: none;
+}
+
+.c360-ai__actions {
+  flex: none;
+  display: flex;
+  gap: var(--slds-g-spacing-2, 0.5rem);
+}
+
+/* ── Working ────────────────────────────────────────────────────────────── */
+
+.c360-ai__working {
+  display: grid;
+  grid-template-columns: minmax(14rem, auto) 1fr;
+  gap: var(--slds-g-spacing-5, 1.5rem);
+  align-items: center;
+  margin-top: var(--slds-g-spacing-3, 0.75rem);
+}
+
+.c360-ai-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--slds-g-spacing-1, 0.25rem);
+}
+
+.c360-ai-step {
+  display: flex;
+  align-items: center;
+  gap: var(--slds-g-spacing-2, 0.5rem);
+  font-size: var(--slds-g-font-scale-neg-1, 0.8125rem);
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
+}
+
+.c360-ai-step_active {
+  color: var(--slds-g-color-on-surface-3, #181818);
+  font-weight: var(--slds-g-font-weight-bold, 700);
+}
+
+.c360-ai-step__dot {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--slds-g-sizing-5, 1rem);
+  height: var(--slds-g-sizing-5, 1rem);
+  border-radius: var(--slds-g-radius-border-circle, 50%);
+  border: var(--slds-g-sizing-border-2, 2px) solid
+    var(--slds-g-color-border-2, #c9c9c9);
+}
+
+.c360-ai-step_active .c360-ai-step__dot {
+  border-color: var(--slds-g-color-accent-1, #0176d3);
+}
+
+.c360-ai-step_done .c360-ai-step__dot {
+  border-color: var(--slds-g-color-success-1, #2e844a);
+}
+
+.c360-ai__shimmer {
+  display: grid;
+  gap: var(--slds-g-spacing-2, 0.5rem);
+}
+
+.c360-ai-line {
+  display: block;
+  height: 0.7rem;
+  width: 78%;
+  border-radius: var(--slds-g-radius-border-2, 0.25rem);
+  background: var(--slds-g-color-surface-container-2, #ececec);
+}
+
+.c360-ai-line_wide {
+  width: 100%;
+}
+
+.c360-ai-line_short {
+  width: 52%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .c360-ai__chevron {
+    transition: transform 0.18s ease;
+  }
+
+  .c360-ai-line {
+    animation: c360-ai-pulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes c360-ai-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* ── Error ──────────────────────────────────────────────────────────────── */
+
+.c360-ai__error {
+  display: flex;
+  align-items: center;
+  gap: var(--slds-g-spacing-3, 0.75rem);
+  margin-top: var(--slds-g-spacing-3, 0.75rem);
+}
+
+.c360-ai__error-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.c360-ai__error-title {
+  margin: 0;
+  font-weight: var(--slds-g-font-weight-bold, 700);
+  color: var(--slds-g-color-error-1, #ba0517);
+}
+
+.c360-ai__error-body,
+.c360-ai__inline-error {
+  margin: 0;
+  font-size: var(--slds-g-font-scale-neg-1, 0.8125rem);
+  color: var(--slds-g-color-error-1, #ba0517);
+}
+
+.c360-ai__inline-error {
+  margin-bottom: var(--slds-g-spacing-2, 0.5rem);
+}
+
+/* ── The briefing ───────────────────────────────────────────────────────── */
+
+.c360-ai__body {
+  margin-top: var(--slds-g-spacing-3, 0.75rem);
+}
+
+.c360-ai__lead {
+  margin-bottom: var(--slds-g-spacing-3, 0.75rem);
+}
+
+.c360-ai__headline {
+  margin: var(--slds-g-spacing-1, 0.25rem) 0 0;
+  font-size: var(--slds-g-font-scale-1, 1rem);
+  font-weight: var(--slds-g-font-weight-bold, 700);
+  color: var(--slds-g-color-on-surface-3, #181818);
+}
+
+.c360-ai__reason {
+  margin: var(--slds-g-spacing-1, 0.25rem) 0 0;
+  font-size: var(--slds-g-font-scale-neg-1, 0.8125rem);
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
+}
+
+/* Health sits on a standard light badge; a coloured dot and the words carry the tone. */
+.c360-ai-health::before {
+  content: "";
+  display: inline-block;
+  width: var(--slds-g-sizing-3, 0.5rem);
+  height: var(--slds-g-sizing-3, 0.5rem);
+  margin-right: var(--slds-g-spacing-1, 0.25rem);
+  border-radius: var(--slds-g-radius-border-circle, 50%);
+  background: var(--c360-ai-health-dot, currentColor);
+}
+
+.c360-ai-health_good {
+  --c360-ai-health-dot: var(--slds-g-color-success-1, #2e844a);
+}
+
+.c360-ai-health_attention {
+  --c360-ai-health-dot: var(--slds-g-color-warning-1, #dd7a01);
+}
+
+.c360-ai-health_critical {
+  --c360-ai-health-dot: var(--slds-g-color-error-1, #ba0517);
+}
+
+.c360-ai-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: var(--slds-g-spacing-4, 1rem);
+}
+
+.c360-ai-sec__title {
+  display: flex;
+  align-items: center;
+  gap: var(--slds-g-spacing-1, 0.25rem);
+  margin: 0 0 var(--slds-g-spacing-1, 0.25rem);
+  font-size: var(--slds-g-font-scale-neg-1, 0.8125rem);
+  font-weight: var(--slds-g-font-weight-bold, 700);
+  color: var(--slds-g-color-on-surface-2, #2e2e2e);
+}
+
+.c360-ai-sec__list {
+  margin: 0;
+  padding-left: var(--slds-g-spacing-4, 1rem);
+  list-style: disc;
+  font-size: var(--slds-g-font-scale-neg-1, 0.8125rem);
+  color: var(--slds-g-color-on-surface-2, #2e2e2e);
+}
+
+.c360-ai-sec__list li + li {
+  margin-top: var(--slds-g-spacing-1, 0.25rem);
+}
+
+.c360-ai__plain {
+  margin: 0 0 var(--slds-g-spacing-2, 0.5rem);
+  font-size: var(--slds-g-font-scale-neg-1, 0.8125rem);
+  color: var(--slds-g-color-on-surface-2, #2e2e2e);
+}
+
+.c360-ai__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--slds-g-spacing-2, 0.5rem);
+  margin-top: var(--slds-g-spacing-3, 0.75rem);
+  font-size: var(--slds-g-font-scale-neg-1, 0.8125rem);
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
+}
+
+.c360-ai__copied {
+  margin-left: auto;
+  font-weight: var(--slds-g-font-weight-bold, 700);
+  color: var(--slds-g-color-success-1, #2e844a);
+}
+
+@media (max-width: 48em) {
+  .c360-ai__head {
+    flex-wrap: wrap;
+  }
+
+  .c360-ai__actions {
+    width: 100%;
+  }
+
+  .c360-ai__working {
+    grid-template-columns: 1fr;
+  }
+}
