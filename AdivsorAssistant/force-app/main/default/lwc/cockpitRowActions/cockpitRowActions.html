@@ -1,0 +1,24 @@
+<template>
+  <span class="c360-rowact">
+    <lightning-button-icon
+      class="c360-rowact__btn"
+      data-action="log"
+      icon-name="utility:call"
+      size="small"
+      variant="border-filled"
+      alternative-text={logText}
+      title={logTitle}
+      onclick={handleLog}
+    ></lightning-button-icon>
+    <lightning-button-icon
+      class="c360-rowact__btn"
+      data-action="task"
+      icon-name="utility:task"
+      size="small"
+      variant="border-filled"
+      alternative-text={taskText}
+      title={taskTitle}
+      onclick={handleTask}
+    ></lightning-button-icon>
+  </span>
+</template>

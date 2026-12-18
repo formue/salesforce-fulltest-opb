@@ -1,5 +1,41 @@
 <template>
   <div class="c360-bar">
+    <!-- The four views are the cockpit's main navigation, so they are real SLDS tabs, not
+         a button group among the filters. Reaching for them warms the likeliest next view. -->
+    <div
+      class="slds-tabs_default c360-tabs"
+      onmouseenter={handleViewIntent}
+      onfocusin={handleViewIntent}
+    >
+      <ul
+        class="slds-tabs_default__nav"
+        role="tablist"
+        aria-label={labels.viewLegend}
+        onkeydown={handleTabKey}
+      >
+        <template for:each={tabs} for:item="tab">
+          <li key={tab.value} class={tab.itemClass} role="presentation">
+            <button
+              type="button"
+              class="slds-tabs_default__link c360-tabs__link"
+              role="tab"
+              aria-selected={tab.ariaSelected}
+              tabindex={tab.tabindex}
+              data-view={tab.value}
+              onclick={handleTab}
+            >
+              <span>{tab.label}</span>
+              <template lwc:if={tab.hasCount}>
+                <span class="slds-badge slds-badge_lightest c360-tabs__count"
+                  >{tab.countText}</span
+                >
+              </template>
+            </button>
+          </li>
+        </template>
+      </ul>
+    </div>
+
     <div class="c360-bar__row">
       <div class="c360-bar__search">
         <lightning-input
@@ -13,47 +49,82 @@
       </div>
 
       <template lwc:if={canViewAny}>
-        <div class="c360-bar__viewas">
-          <lightning-combobox
+        <!-- The roster loads when the picker is reached for, not with the page. -->
+        <div
+          class="c360-bar__viewas"
+          onmouseenter={handleAdvisorsIntent}
+          onfocusin={handleAdvisorsIntent}
+        >
+          <c-cockpit-advisor-picker
+            class="c360-bar__advisor"
             label={labels.viewAs}
             value={advisorId}
-            options={advisorOptions}
-            field-level-help={labels.viewAsHint}
+            advisors={advisors}
+            loading={advisorsLoading}
             onchange={handleAdvisor}
-          ></lightning-combobox>
+          ></c-cockpit-advisor-picker>
         </div>
       </template>
 
-      <div class="c360-bar__toggles">
-        <lightning-radio-group
-          name="cockpitScope"
-          label={labels.scopeLegend}
+      <!-- Whose records: one choice instead of Mine / My team plus All / I own / On a team. -->
+      <div class="c360-bar__book">
+        <lightning-combobox
+          class="c360-bar__bookpick"
+          label={labels.bookLegend}
           variant="label-hidden"
-          type="button"
-          options={scopeOptions}
-          value={scope}
-          onchange={handleScope}
-        ></lightning-radio-group>
-        <!-- Reaching for the view toggle is a strong signal a switch is coming, so warm
-             the likeliest next view then rather than on a blanket timer. -->
-        <span onmouseenter={handleViewIntent} onfocusin={handleViewIntent}>
-          <lightning-radio-group
-            name="cockpitView"
-            label={labels.viewLegend}
-            variant="label-hidden"
-            type="button"
-            options={viewOptions}
-            value={view}
-            onchange={handleView}
-          ></lightning-radio-group>
-        </span>
-        <lightning-button-icon
-          icon-name="utility:refresh"
-          alternative-text={labels.refresh}
-          title={labels.refresh}
-          onclick={handleRefresh}
-        ></lightning-button-icon>
+          value={bookValue}
+          options={bookOptions}
+          onchange={handleBook}
+        ></lightning-combobox>
       </div>
+
+      <!-- The less used choices live behind one button: the team role, and how records open. -->
+      <lightning-button-menu
+        class="c360-bar__filters"
+        label={filtersLabel}
+        icon-name="utility:filterList"
+        alternative-text={labels.filters}
+        title={labels.filters}
+        menu-alignment="right"
+        onopen={handleFiltersOpen}
+        onselect={handleFilterMenu}
+      >
+        <template lwc:if={showRole}>
+          <lightning-menu-subheader
+            label={labels.role}
+          ></lightning-menu-subheader>
+          <template for:each={roleItems} for:item="item">
+            <lightning-menu-item
+              key={item.key}
+              class="c360-bar__roleitem"
+              label={item.label}
+              value={item.value}
+              checked={item.checked}
+            ></lightning-menu-item>
+          </template>
+          <lightning-menu-divider></lightning-menu-divider>
+        </template>
+        <lightning-menu-subheader
+          label={labels.openInHeader}
+        ></lightning-menu-subheader>
+        <template for:each={openInItems} for:item="item">
+          <lightning-menu-item
+            key={item.key}
+            class="c360-bar__openitem"
+            label={item.label}
+            value={item.value}
+            checked={item.checked}
+          ></lightning-menu-item>
+        </template>
+      </lightning-button-menu>
+
+      <lightning-button-icon
+        class="c360-bar__refresh"
+        icon-name="utility:refresh"
+        alternative-text={labels.refresh}
+        title={labels.refresh}
+        onclick={handleRefresh}
+      ></lightning-button-icon>
     </div>
   </div>
 </template>

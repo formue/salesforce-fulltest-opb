@@ -39,11 +39,30 @@ describe("c-cockpit-kpi-strip", () => {
     jest.clearAllMocks();
   });
 
-  it("shows a spinner and no cards while loading", async () => {
+  it("holds the five tiles with placeholders while loading, so nothing jumps", async () => {
     const el = mount({ loading: true });
     await flush();
-    expect(q(el, "lightning-spinner")).not.toBeNull();
-    expect(q(el, ".c360-kpi")).toBeNull();
+    expect(q(el, "lightning-spinner")).toBeNull();
+    const values = qa(el, ".c360-kpi__value").map((v) => v.textContent);
+    expect(values).toEqual(["—", "—", "—", "—", "—"]);
+    expect(q(el, ".c360-kpis").getAttribute("aria-busy")).toBe("true");
+  });
+
+  it("has one look: every tile shares the same tile class and a colour bar", async () => {
+    const el = mount({ kpis: kpis() });
+    await flush();
+    const classes = qa(el, ".c360-kpi").map((t) => t.className);
+    expect(classes).toHaveLength(5);
+    classes.forEach((c) => expect(c).toMatch(/^c360-kpi c360-tone_[a-z]+$/));
+    // Each bar is the colour of what it counts: households, opportunities, tasks.
+    expect(classes).toEqual([
+      "c360-kpi c360-tone_household",
+      "c360-kpi c360-tone_mandate",
+      "c360-kpi c360-tone_task",
+      "c360-kpi c360-tone_mandate",
+      "c360-kpi c360-tone_household"
+    ]);
+    expect(q(el, ".c360-kpis_compact")).toBeNull();
   });
 
   it("renders five figures that actually vary", async () => {
@@ -54,9 +73,26 @@ describe("c-cockpit-kpi-strip", () => {
       "Book value",
       "Open pipeline",
       "Tasks overdue",
-      "Mandates past close",
-      "Contacted this quarter"
+      "Opportunities past close",
+      "Contacted (3 months)"
     ]);
+  });
+
+  it("splits the households contacted in 3 months by call, event and email", async () => {
+    const el = mount({
+      kpis: {
+        ...kpis(),
+        calledThisQuarter: 12,
+        metThisQuarter: 30,
+        emailedThisQuarter: 8
+      }
+    });
+    await flush();
+    const detail = q(el, ".c360-kpi__detail");
+    expect(detail.textContent).toBe("Calls 12 · Events 30 · Emails 8");
+    expect(detail.getAttribute("aria-label")).toBe(
+      "12 called, 30 met, 8 emailed"
+    );
   });
 
   it("drops the overdue-contacts card, which read 241 of 242 every day", async () => {
@@ -109,5 +145,22 @@ describe("c-cockpit-kpi-strip", () => {
     const values = qa(el, ".c360-kpi__value").map((v) => v.textContent);
     expect(values[2]).toBe("0");
     expect(values[4]).toBe("0 / 0");
+  });
+
+  it("explains all five figures behind one toggle, not five help icons", async () => {
+    const el = mount({ kpis: kpis() });
+    await flush();
+    expect(qa(el, "lightning-helptext")).toHaveLength(0);
+    const about = q(el, ".c360-kpiband__about");
+    expect(about.getAttribute("aria-expanded")).toBe("false");
+    expect(q(el, ".c360-kpiabout")).toBeNull();
+
+    about.click();
+    await flush();
+    expect(about.getAttribute("aria-expanded")).toBe("true");
+    const terms = qa(el, ".c360-kpiabout__term").map((t) => t.textContent);
+    expect(terms).toHaveLength(5);
+    expect(terms[0]).toBe("Book value");
+    expect(qa(el, ".c360-kpiabout__def")[0].textContent).toMatch(/assets/);
   });
 });

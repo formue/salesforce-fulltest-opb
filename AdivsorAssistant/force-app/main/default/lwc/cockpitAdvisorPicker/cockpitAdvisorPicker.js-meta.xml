@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <isExposed>false</isExposed>
+    <description
+  >Advisor 360 Cockpit: the "View as" picker, a type-to-filter list of advisors sorted A to Z.</description>
+</LightningComponentBundle>

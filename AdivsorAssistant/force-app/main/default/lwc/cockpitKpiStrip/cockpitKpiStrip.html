@@ -1,27 +1,44 @@
 <template>
-  <template lwc:if={loading}>
-    <div class="c360-kpi-loading">
-      <lightning-spinner
-        alternative-text="Loading key figures"
-        size="small"
-      ></lightning-spinner>
-    </div>
-  </template>
-
-  <template lwc:else>
-    <div class={stripClass}>
-      <template for:each={shownCards} for:item="card">
-        <div key={card.key} class={card.cssClass}>
-          <span class="c360-kpi__label">
-            {card.label}
-            <lightning-helptext
-              content={card.help}
-              class="c360-kpi__help"
-            ></lightning-helptext>
-          </span>
+  <!-- The same five tiles on every tab. While figures load they read "—" rather than
+       collapsing to a spinner, so the page header never changes height. One "About these
+       figures" toggle explains all five, instead of a help icon on every tile. -->
+  <div class="c360-kpiband">
+    <ul class="c360-kpis" aria-busy={busy} aria-label={labels.legend}>
+      <template for:each={cards} for:item="card">
+        <li key={card.key} class={card.cssClass}>
+          <span class="c360-kpi__label">{card.label}</span>
           <span class="c360-kpi__value">{card.value}</span>
+          <template lwc:if={card.detail}>
+            <span
+              class="c360-kpi__detail slds-truncate"
+              aria-label={card.detailLabel}
+              title={card.detail}
+              >{card.detail}</span
+            >
+          </template>
+        </li>
+      </template>
+    </ul>
+    <lightning-button-icon
+      class="c360-kpiband__about"
+      icon-name="utility:info"
+      variant="bare"
+      size="medium"
+      alternative-text={aboutText}
+      title={aboutText}
+      aria-expanded={aboutExpanded}
+      aria-controls="c360-kpi-about"
+      onclick={toggleAbout}
+    ></lightning-button-icon>
+  </div>
+  <template lwc:if={aboutOpen}>
+    <dl class="c360-kpiabout" id="c360-kpi-about">
+      <template for:each={cards} for:item="card">
+        <div key={card.key} class="c360-kpiabout__item">
+          <dt class="c360-kpiabout__term">{card.label}</dt>
+          <dd class="c360-kpiabout__def">{card.help}</dd>
         </div>
       </template>
-    </div>
+    </dl>
   </template>
 </template>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <description
+  >Full-size modal holding the cockpit, opened from advisorCockpit360 in Modal mode.</description>
+    <isExposed>false</isExposed>
+</LightningComponentBundle>

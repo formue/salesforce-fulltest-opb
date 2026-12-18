@@ -1,3 +1,5 @@
+@import "c/cockpitTone";
+
 /* The record panel in the same framing as Household 360: a white bordered card with a
    soft-tinted header, the figures on soft tiles, callouts with a coloured left bar, and
    SLDS badges for every chip. Status chips use the feedback families (they carry
@@ -25,12 +27,18 @@
   gap: var(--slds-g-spacing-1, 0.25rem);
 }
 
+/* The loading placeholder fills the panel's width, like the content it stands in for. */
+.c360-detail__state c-cockpit-skeleton {
+  align-self: stretch;
+  text-align: left;
+}
+
 .c360-detail__state-title {
   font-weight: var(--slds-g-font-weight-6, 600);
   color: var(--slds-g-color-on-surface-2, #444444);
 }
 
-/* ── Header: soft blue, like the household header and the list headers ─────── */
+/* ── Header: a soft tint in the selected record's type colour ──────────────── */
 
 .c360-detail__head {
   display: flex;
@@ -40,35 +48,13 @@
   padding: var(--slds-g-spacing-4, 1rem);
   border-top-left-radius: inherit;
   border-top-right-radius: inherit;
-  border-bottom: var(--slds-g-sizing-border-1, 1px) solid
-    var(--slds-g-color-palette-blue-90, #d8e6fe);
-  background: var(--slds-g-color-palette-blue-95, #eef4ff);
+  border-bottom: var(--slds-g-sizing-border-1, 1px) solid var(--c360-tone-edge);
+  background: var(--c360-tone-tint);
 }
 
-/* Initials avatar: decoration, so soft palette tints with a 60-point text gap. */
-.c360-avatar_lg {
+/* The record's standard object icon, as on its record page. */
+.c360-detail__icon {
   flex: 0 0 auto;
-  width: var(--slds-g-sizing-10, 3rem);
-  height: var(--slds-g-sizing-10, 3rem);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--slds-g-radius-border-2, 0.5rem);
-  font-size: var(--slds-g-font-scale-2, 1rem);
-  font-weight: var(--slds-g-font-weight-7, 700);
-}
-
-.c360-avatar_household {
-  background: var(--slds-g-color-palette-blue-90, #d8e6fe);
-  color: var(--slds-g-color-palette-blue-30, #023248);
-}
-.c360-avatar_lead {
-  background: var(--slds-g-color-palette-purple-90, #ece1f9);
-  color: var(--slds-g-color-palette-purple-30, #481a54);
-}
-.c360-avatar_mandate {
-  background: var(--slds-g-color-palette-teal-90, #acf3e4);
-  color: var(--slds-g-color-palette-teal-30, #023434);
 }
 
 /* 14rem has no sizing hook; it keeps the name beside the avatar until the actions wrap. */
@@ -230,8 +216,8 @@
   gap: var(--slds-g-spacing-1, 0.25rem);
   min-width: 0;
   padding: var(--slds-g-spacing-2, 0.5rem) var(--slds-g-spacing-3, 0.75rem);
-  border: var(--slds-g-sizing-border-1, 1px) solid
-    var(--slds-g-color-palette-blue-90, #d8e6fe);
+  border: var(--slds-g-sizing-border-1, 1px) solid var(--c360-tone-edge);
+  border-left: var(--slds-g-sizing-border-4, 4px) solid var(--c360-tone-strong);
   border-radius: var(--slds-g-radius-border-2, 0.25rem);
   background: var(--slds-g-color-surface-container-1, #ffffff);
 }
@@ -255,7 +241,7 @@
   white-space: nowrap;
 }
 
-/* ── Stage steps, mandates only: done in soft blue, current in the brand fill ── */
+/* ── Stage steps, opportunities only: done in the soft tone, current filled ──── */
 
 .c360-steps {
   display: flex;
@@ -275,12 +261,13 @@
 }
 
 .c360-step_done {
-  background: var(--slds-g-color-palette-blue-90, #d8e6fe);
-  color: var(--slds-g-color-palette-blue-30, #0b5cab);
+  background: var(--c360-tone-soft);
+  color: var(--c360-tone-ink);
 }
 
+/* The 30 step of the tone carries white text at AA in light and dark. */
 .c360-step_current {
-  background: var(--slds-g-color-accent-container-1, #0176d3);
+  background: var(--c360-tone-ink);
   color: var(--slds-g-color-on-accent-1, #ffffff);
   font-weight: var(--slds-g-font-weight-6, 600);
 }

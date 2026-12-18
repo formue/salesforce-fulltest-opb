@@ -162,7 +162,20 @@
                   </h4>
                   <ul class="c360-ai-sec__list">
                     <template for:each={sec.items} for:item="item">
-                      <li key={item.key}>{item.text}</li>
+                      <li key={item.key} class="c360-ai-item">
+                        <span class="c360-ai-item__text">{item.text}</span>
+                        <template lwc:if={item.action}>
+                          <lightning-button
+                            class="c360-ai-item__go"
+                            variant="neutral"
+                            label={item.actionLabel}
+                            title={item.actionTitle}
+                            data-action={item.action}
+                            data-text={item.text}
+                            onclick={handleStepAction}
+                          ></lightning-button>
+                        </template>
+                      </li>
                     </template>
                   </ul>
                 </div>

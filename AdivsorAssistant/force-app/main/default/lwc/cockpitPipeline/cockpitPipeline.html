@@ -1,0 +1,180 @@
+<template>
+  <!-- The same panel as every other tab: a grey card with a soft header, holding one
+       white column per stage in the opportunity colour. -->
+  <article
+    class="slds-card c360-pl c360-tone_mandate"
+    aria-labelledby="c360-pl-title"
+  >
+    <div class="slds-card__header slds-grid c360-pl__head">
+      <header class="slds-media slds-media_center slds-has-flexi-truncate">
+        <div class="slds-media__figure">
+          <lightning-icon
+            alternative-text=""
+            icon-name={kind.icon}
+            size="small"
+          ></lightning-icon>
+        </div>
+        <div class="slds-media__body">
+          <h2 id="c360-pl-title" class="slds-card__header-title c360-pl__title">
+            {labels.title}
+          </h2>
+          <p class="slds-text-body_small c360-pl__sub">{summaryText}</p>
+        </div>
+        <template lwc:if={hasTotal}>
+          <div class="slds-no-flex">
+            <span class="slds-badge slds-badge_inverse c360-pl__count"
+              >{totalText}</span
+            >
+          </div>
+        </template>
+      </header>
+    </div>
+
+    <template lwc:if={cappedText}>
+      <p class="slds-text-body_small c360-pl__capped">{cappedText}</p>
+    </template>
+
+    <template lwc:if={showSpinner}>
+      <div
+        class="c360-pl__loading"
+        aria-busy="true"
+        aria-label={labels.loading}
+      >
+        <c-cockpit-skeleton variant="columns" rows="4"></c-cockpit-skeleton>
+      </div>
+    </template>
+
+    <template lwc:elseif={hasError}>
+      <p class="c360-pl__empty slds-text-color_error" role="alert">{error}</p>
+    </template>
+
+    <template lwc:elseif={showEmpty}>
+      <c-cockpit-empty-state
+        class="c360-pl__empty"
+        heading={labels.empty}
+        body={labels.emptyBody}
+      ></c-cockpit-empty-state>
+    </template>
+
+    <template lwc:elseif={showColumns}>
+      <!-- Columns scroll sideways when they do not all fit; each column scrolls down on
+           its own. -->
+      <div class="c360-pl__cols" role="list" aria-label={labels.columns}>
+        <template for:each={columns} for:item="col">
+          <section key={col.key} class="c360-pl-col" role="listitem">
+            <header class="c360-tone-head c360-pl-col__head">
+              <div class="slds-grid slds-grid_align-spread c360-pl-col__top">
+                <h3
+                  class="slds-truncate slds-card__header-title c360-pl-col__title"
+                  title={col.label}
+                >
+                  {col.label}
+                </h3>
+                <span
+                  class="slds-badge slds-badge_inverse c360-pl-col__count"
+                  title={col.countLabel}
+                  >{col.countText}</span
+                >
+              </div>
+              <p class="c360-pl-col__amount">
+                {col.amountText}
+                <template lwc:if={col.weightedText}>
+                  <span
+                    class="c360-pl-col__weighted"
+                    title={labels.weightedHelp}
+                    >{col.weightedText}</span
+                  >
+                </template>
+              </p>
+            </header>
+            <ul class="c360-pl-col__body">
+              <template for:each={col.cards} for:item="card">
+                <li key={card.key} class={card.rowClass}>
+                  <a
+                    href={card.url}
+                    class="c360-pl-card"
+                    data-id={card.id}
+                    data-reason={col.label}
+                    aria-current={card.ariaCurrent}
+                    onclick={handleCardClick}
+                  >
+                    <span
+                      class="slds-grid slds-grid_align-spread c360-pl-card__top"
+                    >
+                      <span
+                        class="slds-truncate slds-text-heading_small c360-pl-card__title"
+                        title={card.title}
+                        >{card.title}</span
+                      >
+                      <template lwc:if={card.valueText}>
+                        <span class="slds-no-flex c360-pl-card__amount"
+                          >{card.valueText}</span
+                        >
+                      </template>
+                    </span>
+                    <span
+                      class="slds-text-body_small slds-truncate c360-pl-card__sub"
+                      >{card.sub}</span
+                    >
+                    <span
+                      class="slds-grid slds-wrap slds-grid_vertical-align-center c360-pl-card__meta"
+                    >
+                      <span
+                        class="slds-badge slds-badge_lightest c360-pl-status"
+                      >
+                        <lightning-icon
+                          alternative-text=""
+                          class="c360-pl-status__icon"
+                          icon-name={card.health.icon}
+                          variant={card.health.variant}
+                          size="xx-small"
+                        ></lightning-icon>
+                        {card.statusText}
+                      </span>
+                      <c-cockpit-relation-badge
+                        relation={card.relation}
+                        label={card.relationLabel}
+                        compact
+                      ></c-cockpit-relation-badge>
+                    </span>
+                    <template lwc:if={card.stage}>
+                      <span class="c360-stage">
+                        <template lwc:if={card.stage.hasProbability}>
+                          <span
+                            class="c360-stage__meter"
+                            role="img"
+                            aria-label={card.stage.probabilityLabel}
+                          >
+                            <span
+                              class="c360-stage__fill"
+                              style={card.stage.probabilityStyle}
+                            ></span>
+                          </span>
+                          <span class="c360-stage__pct" aria-hidden="true"
+                            >{card.stage.probabilityText}</span
+                          >
+                        </template>
+                        <template lwc:if={card.stage.daysText}>
+                          <span class="slds-text-body_small c360-stage__days"
+                            >{card.stage.daysText}</span
+                          >
+                        </template>
+                      </span>
+                    </template>
+                  </a>
+                  <!-- Beside the card link, never inside it: shown on hover or focus. -->
+                  <c-cockpit-row-actions
+                    class="c360-hoveract"
+                    record-id={card.id}
+                    record-type="mandate"
+                    label={card.title}
+                  ></c-cockpit-row-actions>
+                </li>
+              </template>
+            </ul>
+          </section>
+        </template>
+      </div>
+    </template>
+  </article>
+</template>

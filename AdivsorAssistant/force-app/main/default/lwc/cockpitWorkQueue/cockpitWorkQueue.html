@@ -1,9 +1,10 @@
 <template>
-  <!-- Framed like a Household 360 bucket: a soft grey panel holding the greeting, the
-       progress and one white card per group, each with its own soft-tinted header. -->
-  <div class="c360-queue">
-    <header class="c360-queue__head">
-      <div class="slds-media slds-media_center">
+  <!-- The same panel as the Overview and the Household 360 list: a grey card with a
+       soft-tinted header, a standard dropdown on the grey, and one white card per group,
+       each with its own soft header tint. -->
+  <article class="slds-card c360-queue">
+    <div class="slds-card__header slds-grid c360-queue__head">
+      <header class="slds-media slds-media_center slds-has-flexi-truncate">
         <div class="slds-media__figure">
           <lightning-icon
             alternative-text=""
@@ -12,28 +13,135 @@
           ></lightning-icon>
         </div>
         <div class="slds-media__body">
-          <h2 class="slds-text-heading_medium c360-queue__title">{headline}</h2>
-          <p class="slds-text-body_small slds-text-color_weak c360-queue__sub">
-            {labels.sub}
+          <h2 class="slds-card__header-title c360-queue__title">{headline}</h2>
+          <p class="slds-text-body_small c360-queue__sub">{labels.sub}</p>
+        </div>
+        <div class="slds-no-flex c360-queue__progress">
+          <p class="slds-text-body_small c360-queue__progress-label">
+            {progressText}
           </p>
+          <div class="c360-bar" role="presentation">
+            <div class="c360-bar__fill" style={progressStyle}></div>
+          </div>
         </div>
-      </div>
-      <div class="c360-queue__progress">
-        <p class="slds-text-body_small c360-queue__progress-label">
-          {progressText}
-        </p>
-        <div class="c360-bar" role="presentation">
-          <div class="c360-bar__fill" style={progressStyle}></div>
+        <!-- Columns (default) or the stacked list: an SLDS button group, remembered. -->
+        <div
+          class="slds-button-group slds-no-flex c360-qlayout"
+          role="group"
+          aria-label={labels.layoutLegend}
+        >
+          <template for:each={layoutButtons} for:item="btn">
+            <button
+              key={btn.value}
+              type="button"
+              class={btn.cssClass}
+              aria-pressed={btn.pressed}
+              title={btn.title}
+              data-value={btn.value}
+              onclick={handleLayout}
+            >
+              <lightning-icon
+                class="c360-qlayout__icon"
+                icon-name={btn.icon}
+                size="xx-small"
+                alternative-text=""
+              ></lightning-icon>
+              <span>{btn.label}</span>
+            </button>
+          </template>
         </div>
-      </div>
-    </header>
+      </header>
+    </div>
 
-    <template lwc:if={loading}>
-      <div class="c360-queue__loading">
-        <lightning-spinner
-          alternative-text={labels.loading}
-          size="small"
-        ></lightning-spinner>
+    <!-- Columns with a record open: its column on the left third, the record on the
+         right two thirds (the container's panel, slotted in), and one way back. -->
+    <template lwc:if={isFocused}>
+      <div class="c360-qcols c360-qcols_focus">
+        <div class="c360-qcols__back">
+          <lightning-button
+            label={labels.back}
+            icon-name="utility:back"
+            onclick={handleBack}
+          ></lightning-button>
+          <span class="slds-text-body_small c360-qcols__crumb"
+            >{focusedTitle}</span
+          >
+        </div>
+        <template for:each={focusedColumn} for:item="col">
+          <section
+            key={col.key}
+            class={col.cssClass}
+            style={col.columnStyle}
+            aria-labelledby={col.headingId}
+          >
+            <header
+              class="slds-media slds-media_center c360-tone-head c360-qcol__head"
+            >
+              <div class="slds-media__body">
+                <h3
+                  id={col.headingId}
+                  class="slds-card__header-title slds-truncate c360-qcol__title"
+                  title={col.subtitle}
+                >
+                  {col.title}
+                </h3>
+              </div>
+              <span class="slds-badge slds-badge_inverse slds-no-flex"
+                >{col.count}</span
+              >
+            </header>
+            <ul class="c360-qcol__items" aria-labelledby={col.headingId}>
+              <template for:each={col.items} for:item="item">
+                <li key={item.key} class="c360-qrow">
+                  <div class={item.cssClass} aria-current={item.ariaCurrent}>
+                    <button
+                      type="button"
+                      class="slds-button_reset c360-qitem__select"
+                      data-id={item.id}
+                      data-type={item.recordType}
+                      data-reason={item.reasonText}
+                      onclick={handleSelect}
+                    >
+                      <span class="slds-media c360-qitem__media">
+                        <span class="slds-media__figure">
+                          <lightning-icon
+                            alternative-text={item.kind.label}
+                            icon-name={item.kind.icon}
+                            size="small"
+                          ></lightning-icon>
+                        </span>
+                        <span class="slds-media__body c360-qitem__body">
+                          <span
+                            class="slds-truncate slds-text-heading_small c360-qitem__title"
+                            title={item.title}
+                            >{item.title}</span
+                          >
+                          <span
+                            class="slds-truncate slds-text-body_small c360-qitem__detail"
+                            >{item.badgeText}</span
+                          >
+                        </span>
+                      </span>
+                    </button>
+                  </div>
+                </li>
+              </template>
+            </ul>
+          </section>
+        </template>
+        <div class="c360-qcols__detail">
+          <slot name="detail"></slot>
+        </div>
+      </div>
+    </template>
+
+    <template lwc:elseif={loading}>
+      <div
+        class="c360-queue__loading"
+        aria-busy="true"
+        aria-label={labels.loading}
+      >
+        <c-cockpit-skeleton rows="6"></c-cockpit-skeleton>
       </div>
     </template>
 
@@ -41,83 +149,465 @@
       <p class="c360-empty slds-text-color_error" role="alert">{error}</p>
     </template>
 
+    <!-- Columns: one per kind of work, side by side, each scrolling on its own. -->
+    <template lwc:elseif={isColumns}>
+      <template lwc:if={columnsEmpty}>
+        <c-cockpit-empty-state
+          class="c360-empty"
+          illustration="done"
+          heading={labels.clear}
+          body={labels.clearHelp}
+        ></c-cockpit-empty-state>
+      </template>
+      <template lwc:else>
+        <div class="c360-queue__filters">
+          <!-- Which columns show: toggles, all on by default. One greys out when its
+               column is empty; the last one showing cannot be switched off. -->
+          <div
+            class="slds-button-group c360-qcols__toggles"
+            role="group"
+            aria-label={labels.columnsLegend}
+          >
+            <template for:each={columnButtons} for:item="btn">
+              <button
+                key={btn.key}
+                type="button"
+                class={btn.cssClass}
+                aria-pressed={btn.pressed}
+                disabled={btn.disabled}
+                title={btn.title}
+                data-key={btn.key}
+                onclick={handleSectionToggle}
+              >
+                <lightning-icon
+                  class="c360-qcols__btnicon"
+                  icon-name={btn.icon}
+                  size="xx-small"
+                  alternative-text=""
+                ></lightning-icon>
+                <span>{btn.label}</span>
+              </button>
+            </template>
+          </div>
+          <p class="slds-text-body_small c360-queue__split">{splitText}</p>
+        </div>
+        <template lwc:if={allHidden}>
+          <c-cockpit-empty-state
+            class="c360-empty"
+            illustration="nodata"
+            heading={labels.allHidden}
+          ></c-cockpit-empty-state>
+        </template>
+        <div class="c360-qcols" style={columnsStyle}>
+          <template for:each={columns} for:item="col">
+            <section
+              key={col.key}
+              class={col.cssClass}
+              style={col.columnStyle}
+              aria-labelledby={col.headingId}
+            >
+              <header
+                class="slds-media slds-media_center c360-tone-head c360-qcol__head"
+              >
+                <div class="slds-media__body">
+                  <h3
+                    id={col.headingId}
+                    class="slds-card__header-title slds-truncate c360-qcol__title"
+                    title={col.title}
+                  >
+                    {col.title}
+                  </h3>
+                  <p
+                    class="slds-text-body_small slds-truncate c360-qgroup__sub"
+                    title={col.subtitle}
+                  >
+                    {col.subtitle}
+                  </p>
+                </div>
+                <span class="slds-badge slds-badge_inverse slds-no-flex"
+                  >{col.count}</span
+                >
+              </header>
+              <template lwc:if={col.error}>
+                <p class="c360-empty slds-text-color_error" role="alert">
+                  {col.error}
+                </p>
+              </template>
+              <template lwc:elseif={col.hasItems}>
+                <ul class="c360-qcol__items" aria-labelledby={col.headingId}>
+                  <template for:each={col.items} for:item="item">
+                    <li key={item.key} class="c360-qrow">
+                      <div
+                        class={item.cssClass}
+                        aria-current={item.ariaCurrent}
+                      >
+                        <button
+                          type="button"
+                          class="slds-button_reset c360-qitem__select"
+                          data-id={item.id}
+                          data-type={item.recordType}
+                          data-reason={item.reasonText}
+                          onclick={handleSelect}
+                        >
+                          <span class="slds-media c360-qitem__media">
+                            <span class="slds-media__figure">
+                              <lightning-icon
+                                alternative-text={item.kind.label}
+                                icon-name={item.kind.icon}
+                                size="small"
+                              ></lightning-icon>
+                            </span>
+                            <span class="slds-media__body c360-qitem__body">
+                              <span
+                                class="slds-grid slds-grid_align-spread c360-qitem__top"
+                              >
+                                <span
+                                  class="slds-truncate c360-qitem__name"
+                                  title={item.title}
+                                  >{item.title}</span
+                                >
+                                <template lwc:if={item.hasValue}>
+                                  <span class="slds-no-flex c360-qitem__value"
+                                    >{item.valueText}</span
+                                  >
+                                </template>
+                              </span>
+                              <span
+                                class="slds-grid slds-wrap slds-grid_vertical-align-center c360-qitem__meta"
+                              >
+                                <span
+                                  class={item.badgeClass}
+                                  title={item.badgeTitle}
+                                >
+                                  <lightning-icon
+                                    alternative-text=""
+                                    class="c360-status__icon"
+                                    icon-name={item.badgeIcon}
+                                    variant={item.badgeVariant}
+                                    size="xx-small"
+                                  ></lightning-icon>
+                                  {item.badgeText}
+                                </span>
+                                <c-cockpit-relation-badge
+                                  relation={item.relation}
+                                  label={item.relationLabel}
+                                  compact
+                                ></c-cockpit-relation-badge>
+                              </span>
+                              <template lwc:if={item.subText}>
+                                <span
+                                  class="slds-truncate slds-text-body_small c360-qitem__sub"
+                                  >{item.subText}</span
+                                >
+                              </template>
+                            </span>
+                          </span>
+                        </button>
+                        <template lwc:if={item.hasActions}>
+                          <c-cockpit-row-actions
+                            class="c360-hoveract"
+                            record-id={item.id}
+                            record-type={item.recordType}
+                            label={item.title}
+                          ></c-cockpit-row-actions>
+                        </template>
+                      </div>
+                    </li>
+                  </template>
+                </ul>
+              </template>
+              <template lwc:if={col.note}>
+                <p
+                  class="slds-text-body_small slds-text-color_weak c360-bdays__note"
+                >
+                  {col.note}
+                </p>
+              </template>
+            </section>
+          </template>
+        </div>
+      </template>
+    </template>
+
     <template lwc:elseif={showEmpty}>
-      <div class="c360-empty">
-        <p class="slds-text-heading_small c360-queue__clear">{labels.clear}</p>
-        <p>{labels.clearHelp}</p>
-      </div>
+      <c-cockpit-empty-state
+        class="c360-empty"
+        illustration="done"
+        heading={labels.clear}
+        body={labels.clearHelp}
+      ></c-cockpit-empty-state>
     </template>
 
     <template lwc:else>
-      <div class="c360-chips" role="group" aria-label={labels.all}>
-        <template for:each={groupChips} for:item="chip">
-          <button
-            key={chip.key}
-            type="button"
-            class={chip.cssClass}
-            data-key={chip.key}
-            aria-pressed={chip.isActive}
-            onclick={handleGroup}
-          >
-            {chip.label}
-            <span class="c360-chipbtn__n">{chip.count}</span>
-          </button>
-        </template>
+      <div class="c360-queue__filters">
+        <lightning-combobox
+          class="c360-queue__group"
+          label={labels.groupLegend}
+          variant="label-hidden"
+          value={activeGroupValue}
+          options={groupOptions}
+          onchange={handleGroup}
+        ></lightning-combobox>
+        <p class="slds-text-body_small c360-queue__split">{splitText}</p>
       </div>
 
-      <template for:each={groups} for:item="group">
-        <section key={group.key} class={group.cssClass}>
-          <header class="c360-qgroup__head">
-            <h3 class="slds-text-title_caps c360-qgroup__title">
-              {group.title}
-            </h3>
-            <span class="slds-text-body_small c360-qgroup__sub"
-              >{group.subtitle}</span
+      <div class="c360-queue__groups">
+        <template for:each={groups} for:item="group">
+          <section key={group.key} class={group.cssClass}>
+            <header
+              class="slds-media slds-media_center c360-tone-head c360-qgroup__head"
             >
-          </header>
-          <ul class="c360-qgroup__items">
-            <template for:each={group.items} for:item="item">
-              <li key={item.key}>
-                <div class={item.cssClass} aria-current={item.ariaCurrent}>
-                  <!-- A button, not a clickable div, so a keyboard user can select the
-                       record into the panel rather than only reach "Open". -->
+              <div class="slds-media__body">
+                <!-- The title folds the section away; the count stays in view. -->
+                <h3 class="slds-card__header-title c360-qgroup__title">
                   <button
                     type="button"
-                    class="c360-qitem__select"
-                    data-id={item.id}
-                    data-type={item.recordType}
-                    data-reason={item.reasonText}
-                    onclick={handleSelect}
+                    class="slds-button_reset c360-fold"
+                    aria-expanded={group.fold.expanded}
+                    data-key={group.key}
+                    onclick={handleToggle}
                   >
-                    <span class={item.typeClass}>{item.typeLabel}</span>
-                    <span class="c360-qitem__main">
-                      <span class="c360-qitem__title">{item.title}</span>
-                      <span class="c360-qitem__detail">{item.detail}</span>
-                    </span>
-                    <span class="c360-qitem__right">
-                      <template lwc:if={item.hasValue}>
-                        <span class="c360-qitem__value">{item.valueText}</span>
-                      </template>
-                      <span class="c360-qitem__age" title={item.ageTitle}
-                        >{item.ageText}</span
+                    <lightning-icon
+                      alternative-text=""
+                      class="c360-fold__chevron"
+                      icon-name={group.fold.chevron}
+                      size="xx-small"
+                    ></lightning-icon>
+                    <span class="slds-truncate">{group.title}</span>
+                  </button>
+                </h3>
+                <p class="slds-text-body_small c360-qgroup__sub">
+                  {group.subtitle}
+                </p>
+              </div>
+              <div class="slds-no-flex">
+                <span class="slds-badge slds-badge_inverse">{group.count}</span>
+              </div>
+            </header>
+            <template lwc:if={group.fold.open}>
+              <ul class="c360-qgroup__items">
+                <template for:each={group.items} for:item="item">
+                  <li key={item.key} class="c360-qrow">
+                    <div class={item.cssClass} aria-current={item.ariaCurrent}>
+                      <!-- A button, not a clickable div, so a keyboard user can select the
+                         record into the panel rather than only reach "Open". -->
+                      <button
+                        type="button"
+                        class="slds-button_reset c360-qitem__select"
+                        data-id={item.id}
+                        data-type={item.recordType}
+                        data-reason={item.reasonText}
+                        onclick={handleSelect}
                       >
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    class="slds-button slds-button_neutral c360-qitem__open"
-                    data-id={item.id}
-                    data-label={item.title}
-                    onclick={handleOpen}
-                  >
-                    {labels.open}
-                  </button>
-                </div>
-              </li>
+                        <span class="slds-media c360-qitem__media">
+                          <span class="slds-media__figure">
+                            <lightning-icon
+                              alternative-text={item.kind.label}
+                              icon-name={item.kind.icon}
+                              size="small"
+                            ></lightning-icon>
+                          </span>
+                          <span class="slds-media__body c360-qitem__body">
+                            <span
+                              class="slds-grid slds-grid_align-spread c360-qitem__top"
+                            >
+                              <span
+                                class="slds-truncate slds-text-heading_small c360-qitem__title"
+                                title={item.title}
+                                >{item.title}</span
+                              >
+                              <template lwc:if={item.hasValue}>
+                                <span class="slds-no-flex c360-qitem__value"
+                                  >{item.valueText}</span
+                                >
+                              </template>
+                            </span>
+                            <span
+                              class="slds-grid slds-wrap slds-grid_vertical-align-center c360-qitem__meta"
+                            >
+                              <span
+                                class="slds-badge slds-badge_lightest c360-qitem__age"
+                                title={item.ageTitle}
+                              >
+                                <lightning-icon
+                                  alternative-text=""
+                                  class="c360-status__icon"
+                                  icon-name={item.health.icon}
+                                  variant={item.health.variant}
+                                  size="xx-small"
+                                ></lightning-icon>
+                                {item.ageText}
+                              </span>
+                              <c-cockpit-type-badge
+                                type={item.recordType}
+                              ></c-cockpit-type-badge>
+                              <c-cockpit-relation-badge
+                                relation={item.relation}
+                                label={item.relationLabel}
+                                compact
+                              ></c-cockpit-relation-badge>
+                              <span
+                                class="slds-text-body_small slds-truncate c360-qitem__detail"
+                                >{item.subText}</span
+                              >
+                            </span>
+                          </span>
+                        </span>
+                      </button>
+                      <!-- Log call and New task beside the row, shown on hover or focus. -->
+                      <template lwc:if={item.hasActions}>
+                        <c-cockpit-row-actions
+                          class="c360-hoveract"
+                          record-id={item.id}
+                          record-type={item.recordType}
+                          label={item.title}
+                        ></c-cockpit-row-actions>
+                      </template>
+                      <!-- A real link: Ctrl/Cmd-click and middle-click open a tab like any
+                         link; a plain click goes through the cockpit's open preference. -->
+                      <a
+                        class="slds-button slds-button_neutral c360-qitem__open"
+                        href={item.url}
+                        data-id={item.id}
+                        data-label={item.title}
+                        onclick={handleOpen}
+                        >{labels.open}</a
+                      >
+                    </div>
+                  </li>
+                </template>
+              </ul>
             </template>
-          </ul>
-        </section>
-      </template>
+          </section>
+        </template>
+      </div>
     </template>
-  </div>
+
+    <!-- Birthdays in the next four weeks, owned and team, so there is time to prepare.
+         Inset and built like the group cards above, so its edges line up with theirs. -->
+    <template lwc:if={showBirthdaysCard}>
+      <div class="c360-queue__extra">
+        <section class={birthdaysClass} aria-labelledby="c360-bdays-title">
+          <header
+            class="slds-media slds-media_center c360-tone-head c360-qgroup__head"
+          >
+            <div class="slds-media__body">
+              <h3
+                id="c360-bdays-title"
+                class="slds-card__header-title c360-qgroup__title"
+              >
+                <button
+                  type="button"
+                  class="slds-button_reset c360-fold"
+                  aria-expanded={birthdaysFold.expanded}
+                  data-key="birthdays"
+                  onclick={handleToggle}
+                >
+                  <lightning-icon
+                    alternative-text=""
+                    class="c360-fold__chevron"
+                    icon-name={birthdaysFold.chevron}
+                    size="xx-small"
+                  ></lightning-icon>
+                  <span class="slds-truncate">{labels.birthdays}</span>
+                </button>
+              </h3>
+              <p class="slds-text-body_small c360-qgroup__sub">
+                {birthdaySubtitle}
+              </p>
+            </div>
+            <div class="slds-no-flex">
+              <span class="slds-badge slds-badge_inverse">{birthdayCount}</span>
+            </div>
+          </header>
+          <template lwc:if={birthdaysFold.open}>
+            <template lwc:if={birthdaysError}>
+              <p class="c360-empty slds-text-color_error" role="alert">
+                {birthdaysError}
+              </p>
+            </template>
+            <template lwc:elseif={hasBirthdayRows}>
+              <ul class="c360-qgroup__items">
+                <template for:each={birthdayRows} for:item="b">
+                  <li key={b.id} class="c360-qrow">
+                    <div class={b.cssClass} aria-current={b.ariaCurrent}>
+                      <button
+                        type="button"
+                        class="slds-button_reset c360-qitem__select"
+                        data-id={b.id}
+                        data-type="person"
+                        data-reason={b.reason}
+                        onclick={handleSelect}
+                      >
+                        <span class="slds-media c360-qitem__media">
+                          <span class="slds-media__figure">
+                            <lightning-icon
+                              alternative-text=""
+                              icon-name="standard:person_account"
+                              size="small"
+                            ></lightning-icon>
+                          </span>
+                          <span class="slds-media__body c360-qitem__body">
+                            <span
+                              class="slds-truncate slds-text-heading_small c360-qitem__title"
+                              title={b.name}
+                              >{b.name}</span
+                            >
+                            <span
+                              class="slds-grid slds-wrap slds-grid_vertical-align-center c360-qitem__meta"
+                            >
+                              <span class={b.badgeClass}>
+                                <lightning-icon
+                                  alternative-text=""
+                                  class="c360-status__icon"
+                                  icon-name="utility:dayview"
+                                  size="xx-small"
+                                ></lightning-icon>
+                                {b.text}
+                              </span>
+                              <c-cockpit-relation-badge
+                                relation={b.relation}
+                                label={b.relationLabel}
+                                compact
+                              ></c-cockpit-relation-badge>
+                              <template lwc:if={b.householdName}>
+                                <span
+                                  class="slds-text-body_small slds-truncate c360-qitem__detail"
+                                  >{b.householdName}</span
+                                >
+                              </template>
+                            </span>
+                          </span>
+                        </span>
+                      </button>
+                      <c-cockpit-row-actions
+                        class="c360-hoveract"
+                        record-id={b.id}
+                        record-type="person"
+                        label={b.name}
+                      ></c-cockpit-row-actions>
+                    </div>
+                  </li>
+                </template>
+              </ul>
+            </template>
+            <template lwc:else>
+              <p
+                class="slds-text-body_small slds-text-color_weak c360-bdays__none"
+              >
+                {labels.noBirthdays}
+              </p>
+            </template>
+            <template lwc:if={placeholderText}>
+              <p
+                class="slds-text-body_small slds-text-color_weak c360-bdays__note"
+              >
+                {placeholderText}
+              </p>
+            </template>
+          </template>
+        </section>
+      </div>
+    </template>
+  </article>
 </template>

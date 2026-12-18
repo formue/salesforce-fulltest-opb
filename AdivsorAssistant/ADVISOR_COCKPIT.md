@@ -1400,3 +1400,702 @@ clean. SLDS linter: 0 errors in every cockpit bundle; remaining warnings are lay
 with no hook. SLDS quality analyzer (with the hooks index): 0 critical findings, no
 invented hooks; 24 advisory warnings (deliberate native buttons/inputs, file-level hook
 pairing false positives).
+
+---
+
+## Slice 18 — owned vs team, and one look on every tab
+
+### Scope: what "My team" means now
+
+Before this slice, My team widened **households only**. People, companies and
+opportunities stayed owner-only, and nothing said why a record was in the book. In
+fulltest that hid a lot: 28,408 account team rows sit on person and business accounts
+against 2,665 on households, and there are 35,141 opportunity team rows. For Annika
+Lundberg alone, My team adds 110 people, 23 companies, 70 households and 13 open
+opportunities she is on the team of but does not own.
+
+- **New class `AdvisorCockpitScope`** resolves the book once per request:
+  - `mine` — owned records.
+  - `team` — owned, plus records with an `AccountTeamMember` / `OpportunityTeamMember`
+    row for the advisor. A household also counts when the team row is on one of its
+    members (both member edges, as before).
+  - `teamonly` — team records the advisor does not own.
+  - Owning wins when the advisor is both owner and team member.
+  - Queries bind `ownedId` (null in team-only) and `excludedOwnerId` (null outside
+    team-only), so one query shape serves all three scopes.
+- **Every row carries a relation** in the team scopes: `relation` (`owner` / `team`) and
+  `relationLabel` ("Owner", "Team · Advisor"). Null in Mine, where a badge would be noise.
+- **What follows the scope:** households, people, companies, opportunities (KPIs, queue,
+  Follow up, Board, Household 360). **Leads** have no team, so they are owned only (none
+  in team-only). **Tasks** stay with whoever they are assigned to.
+- **Filter:** with My team selected, the control bar shows **All · I own · On a team**.
+  It is sent to Apex as the scope (`team` / `mine` / `teamonly`), so the KPIs, queue,
+  lists and board always describe the same book. "I own" is exactly Mine and reuses its
+  cached reads. Remembered in `sessionStorage` (`advisorCockpit360.relation`).
+- **Visible everywhere:** a `c-cockpit-relation-badge` (blue person icon "Owner", purple
+  group icon "Team · role") on list rows, queue items, board cards, the side panel and the
+  Household 360 header; list headers count "N owned · N on a team".
+
+### One look on every tab
+
+- **Page header:** a standard SLDS page header (`standard:customer_360`) on every tab,
+  naming whose book it is and the scope ("Annika Lundberg's book and team · My team").
+- **Same panel everywhere:** This week, Follow up, Household 360's list and the Board are
+  all a grey card with a soft-blue header (icon, title, dark count badge), filters on the
+  grey, and white cards or lists inside.
+- **Same row everywhere:** the record's standard object icon, bold name, value on the
+  right, then a status badge (health icon + words), stage/extra badges, relation badge,
+  and a grey line of detail. `recordKind()` in `cockpitFormat` is the one icon map.
+- **Standard filters:** Follow up's type chips and cohort bar, and This week's group chips,
+  are now `lightning-combobox`es with counts in each option — the same control the
+  Household 360 list already used.
+- **Board:** three columns rendered from one definition, so they cannot drift apart.
+- **Contrast:** titles and values on `on-surface-3`, secondary text on `on-surface-1`,
+  white lists on `border-2`, dark count badges.
+
+### Status
+
+243 Jest tests (12 new: relation badge, owned/team filter and scope mapping, relation
+badges per view, combobox filters, object icons). ESLint and Prettier clean. SLDS linter:
+0 errors; remaining warnings are layout sizes with no hook. Apex compiles in fulltest
+(dry run `0AfVc00000HD1R7KAL`, 14 of 14). `AdvisorCockpitScopeTest` (16 tests, on the new
+`AdvisorCockpitTestFactory`) cannot run in fulltest for the usual Account-DML reason.
+
+---
+
+## Slice 19 — one KPI band, and the stage in Follow up
+
+### Key figures
+
+- The KPI strip had two modes: five large tiles on Follow up and the Board, one quiet
+  line of three on This week and Household 360, so the top of the page changed with every
+  tab. The compact mode is gone.
+- The five figures (book value, open pipeline, tasks overdue, mandates past close,
+  contacted this quarter) now sit in the page header's detail row
+  (`slds-page-header__detail-row`), the same on every tab: five equal tiles, colour bar on
+  the left, uppercase label with help, medium bold value.
+- While loading, the tiles read "—" instead of collapsing to a spinner, so the header
+  never changes height.
+- Household 360's four figures use the same tile style, with matching colours (assets
+  blue, pipeline green, contact teal, meeting purple).
+
+### Opportunity stage
+
+- Data check first: `Probability` and `LastStageChangeInDays` are set on all 2,796 open
+  opportunities, so both are shown.
+- `UnifiedRow` gains `stage`, `probability`, `daysInStage`, `closeDate`; `MandateRow`
+  gains `probability`, `daysInStage`. The stage no longer travels as a generic `badge`.
+- Follow up and the Board show the stage on its own line, from one helper
+  (`stageInfo()` in `cockpitFormat`): a green stage pill, a probability bar with its
+  percentage, and "N d in stage" ("Entered today" at 0). A missing value is left out,
+  never drawn empty.
+- With the type set to Opportunities, Follow up offers a **Stage** dropdown with counts,
+  filtering instantly over the loaded rows; a stage that disappears on refresh is
+  dropped, so the list never goes silently empty.
+
+### Status
+
+249 Jest tests (8 new). ESLint and Prettier clean; SLDS linter 0 errors. Deployed to
+fulltest (`0AfVc00000HD2bhKAD`, 7 of 7, NoTestRun).
+
+## Slice 20 — one colour per record type, Salesforce names, Pipeline, tab counts, row actions
+
+Built and deployed on 2026-12-06 (21:45 UTC). The turn that built it ended on an
+authentication error before it reported back, so these notes were written afterwards
+from the code.
+
+### One colour, one name per record type
+
+- `recordKind()` in `cockpitFormat` is the single source for each type's icon, singular
+  and plural Salesforce name, and colour tone. Apex type keys are unchanged (`prospect` is
+  a Lead, `mandate` an Opportunity); only what the advisor sees changed.
+- Colours: Households blue, Person Accounts indigo, Business Accounts teal, Leads purple,
+  Opportunities green, Tasks orange, Events pink. Red is reserved for warnings.
+- `c/cockpitTone` is a CSS-only module (`.c360-tone_<type>` classes) imported by every
+  view, so a type has the same tint everywhere. `c-cockpit-type-badge` shows the type's
+  name in its colour; the words always travel with the colour.
+- This week's groups take the colour of the records in them, not their position.
+
+### Pipeline replaces the Board
+
+- `AdvisorCockpitService.getPipeline(scope, advisorId)`: open opportunities in scope,
+  one column per stage in the org's stage order (`OpportunityStage.SortOrder`), only
+  stages that hold deals, biggest deal first, capped at `PIPELINE_LIMIT` with a
+  "Showing X of Y" note. `cockpitPipeline` renders it; a card click selects into the
+  side panel. No drag and drop.
+- A remembered `board` view opens Pipeline (`RETIRED_VIEWS`). `cockpitBoard` was deleted
+  locally and from fulltest.
+
+### Tab counts and row actions
+
+- The view switcher shows counts once they are known, never "(0)" before.
+- `c-cockpit-row-actions` puts Log call and New task icon buttons next to each row's
+  select button (never inside it), shown on hover or keyboard focus and always on touch
+  screens. It raises one bubbling, composed `rowaction` event the container handles.
+
+## Slice 21 — the 17 follow-ups (cleanup, look and feel, features, platform)
+
+Built across two interrupted turns and finished, checked and deployed on 2026-12-07
+(deploy `0AfVc00000HDOXPKA5`, 35 components). Translations (item 3) were dropped: the
+cockpit always runs in English.
+
+### Cleanup
+- `getBoard` and `BoardData` removed from Apex; `cockpitBoard` and `cockpitRankedTable`
+  are gone from fulltest.
+- The KPI band has one "About these figures" toggle instead of a help icon per tile.
+
+### Look and feel
+- Household 360's header is sticky (name, badges and actions; the figure tiles scroll).
+- `c-cockpit-empty-state` (SLDS illustration, one line, optional action) replaces plain
+  "No …" text; `c-cockpit-skeleton` draws row-shaped placeholders on first load, with the
+  shimmer off under `prefers-reduced-motion`.
+- The activity timeline has filter chips (All · Calls · Events · Tasks · Opportunities)
+  that reset when another household is picked.
+- The last view is kept in `localStorage`; scope, selection and view-as stay per session.
+
+### Features
+- **Prepare** on an upcoming event expands and generates the AI briefing and scrolls to it.
+- The `Household_AI_Summary` template returns next steps as `{text, action}`
+  (`call` · `event` · `task` · `closeDate` · `none`); each step gets a button. Briefings with
+  plain-string steps still render as bullets.
+- Pipeline shows weighted amounts (amount × probability) per stage, over all deals.
+- Portfolio review: a Next review tile with a Set date editor in Household 360, and a
+  "Reviews due" group in This week (`Next_Portfolio_Review_Date__c`, empty in fulltest).
+- Team role filter: `getTeamRoles(advisorId)` and an optional `teamRole` on the reads;
+  blank behaves as before.
+- Opening records: `openSubtab` / `openTab` in a console app, with no confirmation.
+  Elsewhere Open is a real link, and the confirmation offers "Remember my choice".
+
+### Platform
+- **Apex tests run in fulltest.** The org's `GlobalUtility.canTriggerApexTrigger` skips
+  triggers for the running user's `Bypass_Triggers__c`. Test data is inserted by a loader
+  user, or by advisors, that carry `AdvisorCockpitTestFactory.TRIGGER_BYPASS`. No org
+  trigger code changed. The three package triggers (`advpm`, `rh2`, FinServ) still fire.
+- **The test run found a real permission gap:** `Account.clientContractStatus__c` is read
+  in user mode by the side panel, but neither Standard User nor `Advisor_Cockpit_User`
+  granted it, so the panel failed for any advisor without it on their profile. Read access
+  is now in `Advisor_Cockpit_User`.
+- **Platform Cache:** partition `AdvisorCockpit` (1 MB session). `AdvisorCockpitCache`
+  holds the household last-contact rollup per user for 15 minutes. Every cockpit write,
+  every LDS save in Household 360 and Refresh retire all entries by changing a
+  generation key (a timestamp, so a generation is never reused). With no partition or
+  capacity the cockpit reads from the database, as before.
+
+### Test fixes after the first full run (2026-12-07)
+- `AdvisorCockpitCacheTest` called `Cache.Session.isAvailable()`, which needs a default
+  partition this org does not have. It now checks what was served instead: anything
+  cached must be exactly what was stored, and a write must retire all of it. (The test
+  cache serves entries while reporting itself unavailable, so the test cannot branch on
+  availability.)
+- The side panel's person/business branch counted financial accounts in user mode.
+  Advisors get that access from `FF_Base_Advisor`, not from the cockpit, so a user
+  without it lost the whole panel. The count is now skipped when
+  `FinServ__FinancialAccount__c` is not readable; the rest of the panel loads.
+
+## Slice 22 — show less at once (round A of the clean-up)
+
+- **Views are real tabs.** This week · Follow up · Household 360 · Pipeline are an SLDS
+  tab bar (`slds-tabs_default`) at the top of the control bar, with counts as badges,
+  roving tabindex and arrow/Home/End keys. Reaching for the tabs still warms Follow up.
+- **One Book choice.** *My records · My records + team · Team only* replaces Mine /
+  My team plus All / I own / On a team. The control bar raises one `bookchange`
+  `{scope, relation}`, so one pick is one refresh. Apex scopes are unchanged.
+- **Filters menu.** The team role and "Open records in" moved into one
+  `lightning-button-menu` (`utility:filterList`); it reads "Filters (1)" while a role
+  narrows the book. The separate Settings menu is gone. The bar went from up to eight
+  controls to five: tabs, search, view-as, Book, Filters (plus refresh).
+- **Badges only where they add something.**
+  - The type badge shows only where types are mixed (This week, Follow up's All records
+    and Accounts). The row icon already names the type elsewhere; the side panel header
+    no longer repeats it.
+  - The relation badge draws only **Team · role** in lists; owned rows say "Owner" to
+    screen readers only. Headers (side panel, Household 360) pass `show-owner`.
+- **No "0 kr".** Zero amounts are blank in Follow up, This week, the household list and
+  Pipeline cards. Stage totals still count them.
+- **Household list grouped by time since contact** (Apex's cohorts: Never contacted ·
+  Over 2 years · 1–2 years · 6–12 months · Recent). Each group header says it once, with
+  a count and a coloured bar, sticks while its group scrolls and folds away. Rows lost
+  their status badge and show "Last contact …" in grey. The cohort dropdown is gone; a
+  name filter shows matches even in folded groups.
+- **Less header text.** "Sorted …" lines and the team note moved into help icons (list
+  headers, and next to the scope badge in the page header). The owned/team split stays as
+  a line, only in a team book.
+
+### Status
+303 Jest tests (17 new or rewritten). ESLint and Prettier clean; SLDS linter 0 errors
+(warnings are fixed sizes with no hook). Dry run against fulltest passed (9 of 9).
+
+## Slice 23 — owner/team on every record, book counts, contact by type, recency, annual review, birthdays
+
+### Verified first
+A read-only check against fulltest for Annika Lundberg matched SOQL exactly in all three
+Book settings (households 148 / 218 / 70, Person Accounts 559 / 669 / 110, Business
+Accounts 155 / 178 / 23). The one gap: in *My records* no row carried a relation.
+
+### What changed
+- **Relation on every record, in every scope.** `AdvisorCockpitScope` now returns Owner in
+  *My records* too, and a household reached through a member's team row says whose:
+  "Team via Kari Dale · Advisor" (`Relation.via`). The badge always draws Owner (quiet
+  `compact` style in lists) and takes a prefix in headers: "You: Owner", "Annika: Team ·
+  Lawyer". Neutral colours on purpose: colour means record type everywhere since slice 20.
+- **Default Book is My records + team.** A choice made this session still wins.
+- **Book counts in the page header.** `getKpis` returns owned and team counts for
+  households, Person and Business Accounts; one line of three chips under the title.
+- **Contact split by type.** A contact is a call, an event or an email. Plain tasks
+  (`TaskSubtype = Task`) no longer count, unless their Type is Customer Call, Prospect
+  Call or Email (100 such tasks last year).
+  - The latest contact of any type still comes from `ActivityHistories` (archived rows
+    included). Per-type dates come from Task and Event inside the last 365 days, which
+    is exact because rows are only archived after 365 days, and every threshold is ≤ 12
+    months. Shared by households (`computeLastContacts`) and accounts
+    (`lastContactByAccount`, replacing `LastActivityDate`).
+  - Shown in the KPI tile (*Contacted (3 months)*, "Calls · Events · Emails"), the Household
+    360 Last contact tile (type plus one line per type), and every customer row
+    ("Call · 3 months ago").
+  - `logTouchpoint` takes a contact type: Call/Voicemail save `TaskSubtype = Call`, Email
+    `Email`, Meeting a completed 30-minute Event. The log dialog has a Call · Meeting ·
+    Email choice; the quick types set it.
+  - Cache entries carry the type fields (format 2) and households and accounts use
+    separate key prefixes.
+- **Recency filter for customers.** *Not contacted in 3 months* (default) · 6 · 12 months
+  · All, plus a contact type (Any · Call · Event · Email). Server-side in Follow up
+  (`cohortFilter` = `nc3m`, `nc6m|call` …; leads and opportunities always pass), and
+  client-side in the household list. Cohorts are now Never · Over 12 months · 6–12 ·
+  3–6 · Last 3 months. `shown` stays the loaded count, so a filter never reads as a cap.
+- **Annual review = Doc expires.** `Account.Doc_Expires_In__c` (days left; negative =
+  expired, trading blocked). A household takes the soonest of its own and its members'.
+  Filter (Expired · 30 · 60 · 90 days · Not recorded) and sort (*Annual review due
+  soonest* · Value · Name) in Follow up and the household list; badge on rows; Household
+  360 tile with **Book annual review** (New event, Type = Annual Review); This week's
+  "Annual reviews due" group (expired or within 30 days). `Next_Portfolio_Review_Date__c`
+  is no longer used by the cockpit; the field stays in the org.
+- **Birthdays in the next 4 weeks.** New cacheable `getBirthdays(scope, advisorId, days)`:
+  Person Accounts in the Book (owned and team, each marked), `PersonBirthdate` with
+  `Date_of_Birth__c` as fallback, across a year end, 29 February on 28 February. A card in
+  This week (round birthdays highlighted) and a *Birthday within* filter in Follow up.
+  **1 January is left out**: 187 of Annika's 409 birthdates are 1 January, a year-only
+  placeholder; the card says how many were skipped.
+- **Access.** `Advisor_Cockpit_User` reads `Doc_Closed_Date__c`, `Doc_Expires_In__c`,
+  `Date_of_Birth__c` and `Contact.Birthdate`.
+
+### Live check after deploy (Annika, My records + team)
+Book 148/70 households, 559/110 Person Accounts, 155/23 Business Accounts; 218 household
+rows all marked, 56 "Team via …"; none contacted in 3 months (sandbox activity stops
+about a year ago), 209 not in 12 months; 74 households with an annual review recorded,
+all expired; 26 birthdays in the next four weeks, 187 placeholders skipped.
+
+### Notes for the field owner
+`Doc_Expires_In__c`'s description says 13 months; its formula counts 12. The cockpit reads
+the formula as it is.
+
+## Slice 24 — tasks and events in a standard dialog; alphabetical, searchable View as
+
+### Tasks and events never leave the cockpit
+- New `cockpitActivityModal`: `LightningModal` around `lightning-record-edit-form`, for Task
+  and Event, create and edit. Field security, picklists, validation rules and lookups behave
+  as on the record page; server errors show in the form's `lightning-messages` and the
+  dialog stays open.
+- Opened from: row hover **New task**, side panel **New task / New event / Edit task**,
+  Household 360 **New task**, **New event**, **Book annual review**, AI next-step buttons,
+  and the subject of any task or event in *Tasks & events* (edit).
+- New records start linked: Related To (`WhatId`) for accounts, households and opportunities,
+  Name (`WhoId`) for a lead. Household 360 also shows the household/member chips. Saving
+  with neither Name nor Related To is refused in the dialog.
+- Defaults: a task is due in a week and assigned to the user; an event starts at the next
+  full hour and lasts an hour. Book annual review prefills Type = Annual Review.
+- After a save: toast, server cache cleared, every list refreshed.
+- The container's `newActivity` navigation is gone. Side panel New task/New event are
+  hidden on a task (a task cannot be Related To another task).
+- Retired: `cockpitTaskCreate` and `cockpitTaskEdit` (removed locally; still in fulltest,
+  unused). Apex `createTask` and `updateTask` are no longer called from the components.
+- Jest: `lightning/modal` has no sfdx-lwc-jest stub, so `force-app/test/jest-mocks/lightning/modal.js`
+  is mapped in `jest.config.js` and ignored in `.forceignore`.
+
+### View as
+- New `cockpitAdvisorPicker` (SLDS combobox blueprint): A–Z by name with "My own book" first,
+  type to filter (case- and accent-insensitive), "n of N advisors", arrows/Enter/Escape.
+  No base component filters a fixed list; `lightning-record-picker` cannot sort or keep
+  "My own book".
+
+### Follow-up: alignment and load time of the dialog
+- Misaligned fields: the form used `density="auto"`, which put labels beside fields in one
+  column and above them in the other, and paired unlike inputs (All-day checkbox beside a
+  lookup). Now `density="comfy"` (labels always above), and fields sit in sections of
+  matched pairs: *Task/Event information* and *Linked to* (chips + Name / Related To).
+- Slow open: the form fetched Task/Event object info and picklists on open, showing empty
+  space, then jumping. Now the container warms both in the LDS cache
+  (`getObjectInfos`, `getPicklistValuesByRecordType`) once the first KPIs land; the dialog
+  holds its height with a spinner until the form's `load`, and Save is disabled until then.
+- Typing no longer re-renders the form: only Name / Related To are fed back as values.
+
+## Slice 25 — View as limited to the manager's department; dead code removed
+
+### View as follows the role hierarchy
+- New `AdvisorCockpitDepartment`: the roles below the caller's own role, at any depth, read
+  once per request (one `UserRole` query). Peers in the caller's own role are not included,
+  and a user with no role has no department — the same rule sharing uses to give a manager
+  their team's records.
+- `effectiveOwnerId` accepts a requested advisor only with the custom permission **and** when
+  that advisor's role is in the caller's department; otherwise it falls back to the caller's
+  own book. `getAdvisors` lists only household owners in those roles.
+- The custom permission keeps its API name (`Advisor_Cockpit_View_Any_Advisor`); its label is
+  now *Advisor Cockpit: View Advisors in My Department*. The picker says "n of N advisors in
+  your department", or "No advisors in your department".
+- Who sees whom in fulltest (household owners by role): Regional Manager Stockholm (Lucas
+  Areland) → the 18 advisors in Advisor Stockholm and Advisor Uppsala. *Operation* sits above
+  all three countries' sales roles, so Operation users still reach about 190 advisors, but no
+  longer the 28 Operation-role users (1,948 households) or the roles directly under CEO.
+  *Practice Management* (Mickie Nielsen) reaches the same country trees, minus Operation and
+  Discretionary Management.
+
+### Removed
+- Apex: `getWatchlist`, `createTask`, `updateTask`, `getTaskStatuses`, plus `householdRows`,
+  `firstN`, `WatchRow` and `WATCHLIST_SIZE`. None had a caller. The recency tests that used
+  `getWatchlist` now read the Household 360 list (`getUnifiedList`, type `household`); the
+  watchlist cap test and the two `createTask` tests went with their methods.
+- fulltest: `cockpitTaskCreate` and `cockpitTaskEdit`, in the same deploy as the Apex
+  (`destructiveChangesPre.xml`), since they called the removed methods.
+
+### Stuck test runs
+- 22 runs from 17 Nov – 14 Dec showed "Processing". `System.abortJob` aborted the 7 jobs that
+  still existed; the other 15 jobs no longer exist. All 22 `ApexTestRunResult` rows still read
+  "Processing" and cannot be changed from the org — only Salesforce Support can clear them.
+
+## Slice 26 — Fixed top, folding sections, one dialog for logging
+
+### This week
+- The opportunities group is now titled **Opportunities** (was "Biggest money at risk"); the
+  subtitle still says "Opportunities past their close date".
+- The birthdays card sat outside the panel's inset, so its edges did not line up with the
+  group cards. It now sits in the same inset (`c360-queue__extra`) and is built like a group
+  card: same header classes, rows as `c360-qrow > c360-qitem`.
+- Every group and the birthdays card fold from their title (chevron, `aria-expanded`). The
+  count badge stays in view. Folded sections are kept in `localStorage`
+  (`c360.queue.collapsed`), keyed by group title.
+
+### Household 360
+- The three buckets (Focus, Clients & pipeline, Follow-up & activity) fold the same way, kept
+  across households in `c360.h360.collapsed`. An action that needs a folded bucket (What to do
+  next, Prepare, an AI step) unfolds it for the moment without changing the saved choice.
+
+### Fixed top
+- At 64em and wider the cockpit fills the window below where it starts: the page header,
+  figures, view-as banner, tabs and filters (`.c360-top`) stay put and only `.c360-body`
+  scrolls. The height is measured once after the first render and on every window resize.
+  Narrower windows and the mobile app scroll as one page, as before.
+- The Household 360 header's `position: sticky` now sticks to the top of the body.
+
+### Log a touchpoint
+- **Log call** opens the same standard dialog as New task (`cockpitActivityModal`, mode
+  `log`): a Call · Meeting · Email button group, then the standard record form with Subject,
+  date, the org's own **Type** picklist, Comments and Linked to.
+  - Call and Email save a Task with `Status = Completed` and `TaskSubtype` Call or Email;
+    Meeting swaps the form to an Event that ended now and lasted 30 minutes.
+  - Type starts on Customer Call / Email / Customer Meeting (Prospect Call / Prospect Meeting
+    for a lead); any Task or Event type can be picked.
+  - Save & next still moves the queue to the next item in the group.
+- `cockpitQuickLog` is retired and removed from fulltest. Apex `logTouchpoint` has no caller
+  in the components any more; it stays, with its tests, until the next cleanup.
+
+## Slice 27 — Overview tab; fixed top removed
+
+### Fixed top: removed
+- The slice 26 fixed-height layout (a measured height on `.c360-root`, the top held still
+  and only the body scrolling) did not work at every screen resolution. It is gone: the
+  page scrolls as one again. The Household 360 header keeps its own `position: sticky`.
+  Still deployed in fulltest until the next deploy.
+
+### Overview
+- A new tab between Follow up and Household 360: **Overview** (`cockpitOverview`), with
+  Leads, Accounts (Person and Business together) and Opportunities as three columns, each
+  in its record type's colour and scrolling on its own, so the whole book fits one screen.
+  - Rows: object icon, name, value on the right; under it the stage (opportunities), how
+    and when the record was last contacted (accounts: "Call · 3 months ago"; leads and
+    opportunities: their attention label) and the Owner/Team badge. Log call and New task
+    on hover. Thirty rows per column, then "Show 30 more".
+  - One name filter at the top narrows all three columns at once, client-side.
+- Selecting a record moves its column to the right-hand third and opens the record in the
+  left two thirds: the container slots its standard side panel (`cockpitRecordDetail`) in
+  as `detail`, so Log call, New task and New event work as everywhere else. **Back to
+  overview** (with an "Overview · Leads" crumb) returns to the three columns.
+- Data: its own `getUnifiedList` wire with no type, recency or search (gated on its own
+  `overviewWanted` flag, like Household 360's list), so a Follow up filter never empties a
+  column. No Apex change. The tab count is accounts + leads + opportunities, as Follow up.
+
+## Slice 28 — Follow up retired into Overview; list left, record right
+
+### Follow up removed
+- The **Follow up** tab is gone: the Overview's three columns cover the same leads, accounts
+  and opportunities. Tabs are now This week · Overview · Household 360 · Pipeline.
+- `cockpitUnifiedList` is deleted (copy in `/tmp/cockpit-retired-followup`) and removed from
+  fulltest by a post-destructive change in the same deploy. It has to run *after* the new
+  container lands, because the old container in the org still referenced it; a
+  pre-destructive delete fails on that dependency.
+- A session or start-tab preference still on `browse` opens the Overview (`RETIRED_VIEWS`).
+- The container's Follow up read, its type and cohort filters and their handlers are gone.
+  The tab-intent prefetch warms the Overview instead.
+
+### Search and filters now live in the Overview
+- The control bar's search now reaches the Overview's own `getUnifiedList` read on the
+  server, so it finds records past each type's cap. Typing on another tab opens the Overview
+  and clears any selection, as it used to with Follow up. The Overview's own name filter is
+  gone; there is one search box.
+- Follow up's customer filters moved into the Overview header: **Accounts by last contact**
+  (Any · not contacted in 3/6/12 months), **Accounts by annual review** (Expired · due within
+  30/60/90 days · Not recorded) and **Sort** (needs contact · annual review due soonest ·
+  value · name). Last contact and annual review narrow the Accounts column only; sort
+  applies to all three. Account rows show their annual review badge, red once expired.
+- The Overview opens on *Any last contact* (Follow up opened on "Not contacted in 3
+  months"), so the three columns start complete.
+
+### Selected record: list left, record right
+- Selecting a record keeps its column on the **left third** and opens the record in the
+  **right two thirds**; Back to overview sits across the top of both.
+
+## Slice 29 — Modal or standard display; account type filter
+
+### Modal (default) or standard
+- `advisorCockpit360` is still the component placed in App Builder, now with a **Display**
+  property: *Modal* (default) or *Standard*. An existing placement has no value saved, so
+  it becomes a modal.
+  - **Modal:** the page shows one card with **Open cockpit**. The cockpit opens in a
+    full-size standard modal (`cockpitWorkspaceModal`, LightningModal `size: "full"`), and
+    nothing loads until then, so the page itself costs no Apex.
+  - **Standard:** the cockpit fills the component's place on the page, as before.
+- The cockpit itself moved, unchanged, into the internal `cockpitWorkspace` (git history
+  follows it). It could not stay in `advisorCockpit360`: a modal holding the component
+  that opens it is a circular module dependency.
+- Inside the modal (`inModal`):
+  - Opening a record closes the cockpit and opens the record on the page behind: the
+    workspace raises `leave` with the page reference, the modal closes with it, and
+    `advisorCockpit360` (still on the page) navigates. No "new tab or here" question.
+  - New task, New event and Log call still open their own dialog over the cockpit.
+  - Toasts use `lightning/toast`, since a toast event raised inside a modal does not reach
+    the page's toast container.
+- Session keys (`advisorCockpit360.*`) are unchanged, so a remembered tab or selection
+  survives the move.
+
+### Account type filter in the Overview
+- Apex adds `segment` to Person and Business Account rows, from `Account.Type`:
+  **customer** (`Customer`), **prospect** (`Prospect`, `Primary Prospect`,
+  `Related Prospect`) or **other** (every other value, and blank).
+- The Overview header gets an **Account type** dropdown: All account types · Customers ·
+  Prospects · Other accounts. It narrows the Accounts column only; Leads and
+  Opportunities are unchanged. Like the other Overview filters it works on the loaded
+  rows; accounts are capped at 500 per read, and the "Showing X of Y" note says so.
+
+## Slice 30 — Apex tests split, archived-activity read in one class
+
+**Why:** `AdvisorCockpitServiceTest` (53 methods in one class) could never finish in
+fulltest. An `ActivityHistories` subquery in test context crashes inside Salesforce
+(`UNKNOWN_EXCEPTION: java.lang.AssertionError` "Shouldn't reach this point"). The crash
+retried the class setup and the remaining methods never ran, so there was no coverage
+figure for `AdvisorCockpitService`.
+
+### AdvisorCockpitActivity
+- Every read of past activity (household contact rollup, Household 360 timeline, Account,
+  Lead and Opportunity side panels) now goes through `AdvisorCockpitActivity`:
+  `recent(parentIds, perParent)` and `latestContact(parentIds, contactTypes)`.
+- **In the org** it reads `ActivityHistories` as before (archived rows included,
+  `WITH USER_MODE`, records with no `LastActivityDate` skipped).
+- **In Apex tests** it reads the Task and Event tables (`readArchive` is
+  `!Test.isRunningTest()`). Test data is never archived, so the rows are the same.
+- The real `ActivityHistories` read is covered on its own by
+  `AdvisorCockpitActivityArchiveTest`. If Salesforce crashes there, only that one-method
+  class fails.
+
+### Test classes
+- `AdvisorCockpitServiceTest` is replaced by five classes by area, sharing
+  `AdvisorCockpitServiceTestKit` (advisors, roles, households, activity builders):
+  `AdvisorCockpitRecencyTest`, `AdvisorCockpitDetailTest`,
+  `AdvisorCockpitHousehold360Test`, `AdvisorCockpitQueueTest`, `AdvisorCockpitBookTest`.
+  All 53 methods moved; none were dropped.
+- `AdvisorCockpitActivityTest` covers the Task/Event read (parents, ordering, contact
+  filter, per-parent cap).
+- The old class was deleted from fulltest in the same deploy (`destructiveChangesPost`).
+- Production manifest updated: 20 Apex classes, 52 components in total.
+
+### What the first full run of the split classes showed
+- Every class finished; none hung Salesforce any more. 11 tests failed on org rules the
+  old crash had been hiding: the close-date validation rule (honours `SkipValidation__c`),
+  the Contact rule against linking a contact straight to a household, and person-only
+  fields on accounts saved without the person record type. The test data now satisfies
+  all three.
+- **"Script-thrown exception" hid every caught error.** Apex replaces an
+  `AuraHandledException` message outside Lightning unless `setMessage` is also called.
+  All 19 throws in `AdvisorCockpitService` now go through `auraError(message)`, which sets
+  both. Components receive the same text as before.
+- **That exposed a real permission gap.** The household side panel and Household 360 read
+  `FinServ__FinancialAccount__c`, but `Advisor_Cockpit_User` granted nothing on it. Real
+  advisors get it from `FF_Advisor`; the test advisor (Standard User + cockpit set) did
+  not, and the USER_MODE query failed ("sObject type is not supported", reported as
+  "Variable does not exist: tmpVar1"). The set now grants object read plus Balance,
+  Financial Account Type, Household and Status. Primary Owner is a required field, so it
+  comes with object read and can't be listed.
+- The 251-household Scope test runs the org's onboarding flow
+  (`Account_TRG_AFTER_CreateUpdate_CreatingTasksForOnboardingProcess`), which the trigger
+  bypass doesn't cover. It is close to the CPU limit and failed once, then passed.
+
+## Slice 31 — Loading strip, Overview height, 45-day reviews, logging on members only
+
+- **Loading strip.** A running bar and one line ("Loading Overview… this can take a few
+  seconds", "Updating This week…") float under the control bar while the tab's first read
+  or a change of book is in flight. Zero height and sticky, so nothing shifts; one
+  `role="status"` region announces it. A change now waits for *every* read it re-ran
+  (`pendingReads`) before the lists undim — the KPIs usually land first, and clearing on
+  the first result undimmed a list still loading. A choice that leaves the book unchanged
+  (`bookKey`) marks nothing; a 30 s safety timer clears a read that never answers.
+- **Overview height.** Each column's list is measured to reach the bottom of the window
+  (less room for "Show more"), instead of a fixed 36rem that left an empty band under the
+  columns on tall screens and in the full-screen modal. Measured once per layout and on
+  resize; stacked (narrow) screens keep the CSS height.
+- **Annual review: 45 days.** `REVIEW_HORIZON_DAYS` (Apex) and `REVIEW_SOON_DAYS`
+  (`cockpitFormat`) are 45: This week's "Annual reviews due", the amber state and the
+  filter ("Due within 45 days", replacing 30).
+- **Wording.** "Tasks you owe" → "Tasks past their due date"; "Clients you have never
+  spoken to" → "Customers you have never spoken to"; "Clients & pipeline" →
+  "Customers & pipeline"; Pipeline's "No client linked" → "No customer linked".
+- **Birthdays in the This week dropdown**, as "Birthdays — next 4 weeks (n)". Picking it
+  shows the card alone; picking another group hides it. Picking a folded section opens it.
+- **Activity is never logged on a household.** The task/event dialog leaves `household`
+  links out of the chips, drops a household prefilled as Related To, and refuses one on
+  save. With a single member it is chosen already, and "Who was it with?" comes first.
+  A household acted on outside Household 360 (list row, This week, side panel) reads its
+  members first through the new cacheable `getHouseholdLinks(householdId)`. Leads and
+  opportunities are unchanged. A household picked by hand in the Related To lookup is
+  only refused if it is the household the dialog was opened for.
+
+## Slice 32 — Reads in parallel, a loading checklist, Overview column buttons
+
+**Why it was slow.** Lightning batches the cacheable Apex calls started in one moment
+into a single request, and the server runs a batch one call after another. Slice 9's
+note that the page-load reads "run in parallel" was wrong: the page waited for the sum
+of every read, then drew everything at once. Measured for Annika Lundberg's team book
+(run as an Operation-role admin), batched in the order the page fired them:
+
+| Read | Batched | On its own, cold cache |
+|---|---|---|
+| `getKpis` | 5.2 s | 4.1 s |
+| `getWorkQueue` | 1.8 s (warm: ran after `getKpis`) | 4.3 s |
+| `getAdvisors` | 0.5 s | – (now on demand) |
+| `getTeamRoles` | 0.15 s | – (now on demand) |
+| `getBirthdays` | 0.07 s | – |
+| `getViewerContext` (new) | – | 3 ms |
+
+About 7.7 s of server time before anything drew, plus network. Run side by side, the
+wait is the slowest read (~4.3 s here), and the queue no longer waits for the figures.
+Both cold reads compute the contact rollup separately when they run together; the
+session cache serves whichever comes second on later loads.
+
+- **Staged reads (`cockpitWorkspace`).** Each Apex wire takes its scope and advisor from
+  its own pair of fields (`kpiScope`/`kpiAdvisor`, `queueScope`/…), not the live scope.
+  `stageReads()` copies the new book into the pairs one read at a time, 30 ms apart
+  (`STAGGER_MS`), so each read leaves in its own request. Order: the open tab's own
+  reads, then the figures, then the rest. It runs after anything that changes the book
+  (`markRefreshing`) or opens a view (`want`). A refresh (`refreshLists`) is staggered the
+  same way. Separate fields per read, not one object, so setting one never re-evaluates
+  another wire.
+- **On demand.** `getAdvisors` is now an imperative call, made when the View as picker is
+  hovered or focused, or at once when a view-as advisor is remembered or chosen (the
+  banner names them). The header gets the user's name and the permission from the new
+  `getViewerContext()`, which runs no query. `getTeamRoles` waits for the Filters menu
+  to open (`rolesneeded`), unless a role is already set. The task/event form setup is
+  pre-loaded after the open tab's list arrives, not the figures.
+- **Modal warm-up (`advisorCockpit360`).** Hovering or focusing **Open cockpit** starts
+  `getKpis` (and `getWorkQueue` when the cockpit opens on This week) with the book the
+  cockpit will open on, read from the same session keys. It mirrors `effectiveScope`:
+  keep the two in step if the scope rules change.
+- **Loading checklist.** The blue strip lists what the open tab is waiting on — e.g.
+  "This week's work · Birthdays · Book figures" — ticks each off as it lands, and shows
+  the elapsed seconds. The checklist and timer are `aria-hidden`; one visually hidden
+  live line says "Loading…"/"Updating…" and then "… loaded", once each.
+- **Overview column buttons.** Leads · Accounts · Opportunities toggles (SLDS button
+  group, `aria-pressed`) with counts. All on by default; the grid takes 1, 2 or 3 columns.
+  A column with no records after the search and filters is hidden and its button
+  disabled ("No leads to show"); the last column showing cannot be switched off. The
+  choice is kept in `localStorage` (`advisorCockpit360.overviewHidden`). An open record
+  keeps its own column regardless.
+- **Tests.** Jest 343 (14 new: stagger order, checklist, roster/roles on demand, warm-up,
+  column buttons). Apex: `AdvisorCockpitBookTest` 11/11 in fulltest, 2 new for
+  `getViewerContext`. Deploy `0AfVc00000HLagDKAT`.
+- **Not verified in a browser.** Whether Lightning actually sends the staged reads as
+  separate requests can only be seen in the Network tab. If they still go out as one,
+  the fallback is to start the secondary reads after the open tab's list has arrived.
+
+## Slice 33 — Cache fix, Household 360 inside the Overview, level columns
+
+- **The cache bug.** `AdvisorCockpitCache.lastContacts` read every key in one bulk `get`.
+  A bulk get accepts at most 10 keys and throws above that; the error was caught, so
+  every list silently recomputed the contact rollup. The cache only ever helped single
+  records. Keys are now read in batches of `BULK_GET_MAX` (10). Measured on Annika
+  Lundberg's team book, a second read in the same session: `getKpis` 3.7 s → 0.14 s, the
+  household list 5.4 s → 0.67 s, `getWorkQueue` 4.3 s → 0.51 s. The first read of a
+  session is unchanged at about 5 s.
+- **The book's household set is cached too.** `AdvisorCockpitScope.householdRelations()`
+  (owned, team and member-hop households, up to six queries) is kept in the session cache
+  for 15 minutes as compact text (`id~kind~role~via` per line), keyed by scope, advisor
+  and team role, and retired with the rest of the cache by any write or Refresh. New
+  `AdvisorCockpitCache.text`/`putText`. Off in Apex tests (`cacheHouseholds`), which
+  insert data between reads; one test switches it on.
+- **Household 360 is no longer a tab.** Tabs: This week · Overview · Pipeline. The
+  Overview has a fourth column, **Households** (blue), from the existing household read
+  (`typeFilter = household`, never searched, so it stays cached); the search box matches
+  households by name in the browser, ignoring case and accents. Last-contact and
+  annual-review filters apply to Households and Accounts; account type to Accounts only.
+  Order: Leads · Households · Accounts · Opportunities, each with its button.
+- **Opening a household** in the Overview shows the full `cockpitHousehold360` view in
+  the right two thirds, the Households column on the left (sticky while the view
+  scrolls), and **Back to overview**. It does not use the side panel or its read. Every
+  other household route (`openHousehold`: the side panel's **Open household** button,
+  This week) leads there too. A remembered `household360` tab opens the Overview with the
+  remembered household open; `table` now also maps to the Overview.
+- **`cockpitHouseholdList` retired** (backup in `/tmp/cockpit-retired-hhlist`), removed
+  from fulltest with a post-destructive delete in the same deploy. Its grouping by time
+  since contact is covered by the column's last-contact filter and *Sort: Needs contact*.
+  Manifest: 51 components.
+- **Level columns.** Each column is a flex card stretched to the tallest one, capped at
+  the bottom of the window (measured per layout, on resize, and again 400 ms later, after
+  the modal has opened); its list fills the card and scrolls. No more ragged empty band
+  under short columns. Four columns wrap to 2 × 2 below 80em and stack below 64em. Each
+  column shows its own placeholder rows until its read answers.
+- **Tests.** Jest 338 (the household list's suites went with it; new: Households column,
+  name matching, filters, placeholders and error, level columns, settle re-measure,
+  household routes in the workspace). Apex: batched read, text cache, household-set
+  encoding and cached re-read. Deploy `0AfVc00000HLb2oKAD`.
+
+## Slice 34 — Columns fit the visible area; This week as columns
+
+- **Why the Overview still left white space.** The columns were sized as "window height
+  less where the columns start". In the modal, where they start was measured while the
+  page header, figures and banner above were still settling, so the height usually came
+  out at the 22rem minimum, with the rest of the modal body empty below.
+- **Fix (`cockpitFormat.fitColumnHeight`).** A column's height is now the visible area
+  (the modal body if one scrolls, else the window) less only what sits above the columns
+  *inside their own panel*, less a 24 px gap. With the panel scrolled to the top, the
+  columns reach just above the bottom; nothing above the panel affects it. Re-measured
+  per layout, on window resize, after 400 ms and 1.5 s, and whenever the modal body
+  resizes (`watchScroller`, a ResizeObserver; no-op without one). `scrollParentOf` walks
+  out through shadow roots and falls back to the window on any failure.
+- **This week: Columns (default) or List.** A *Columns · List* button group in the
+  panel header, remembered in `localStorage` (`advisorCockpit360.queueLayout`), owned by
+  the workspace.
+  - **Columns:** one column per kind of work (Opportunities, Never contacted, Annual
+    reviews, Leads going cold, Tasks past due) and Birthdays, each in its record type's
+    colour, sized like the Overview's. Buttons show or hide each column (remembered in
+    `advisorCockpit360.queueHidden`); a button greys out when its column is empty, and the
+    last column showing can't be switched off. Each column needs at least 15rem; past
+    that the row scrolls sideways, and below 48em they stack.
+  - **Selecting in Columns** opens the record like the Overview: its column on the left
+    third, the side panel (slotted in by the workspace) on the right two thirds, and
+    *Back to all columns*.
+  - **List** is the layout as it was: stacked cards, the group dropdown, the birthday card
+    underneath and the panel beside the queue.
+- **Tests.** Jest 349 (new: columns per kind of work, hide/show and remembered, greyed
+  empty column, last column kept, layout switch, focused column with the slot and Back,
+  visible-area fit; Overview fit inside a scrolling modal body; workspace default layout,
+  remembered switch, panel slotted in Columns and beside in List, Back). Deploy
+  `0AfVc00000HLjpxKAD`.
+
+**Follow-up (17 Dec): Overview header matches This week.** The Overview's panel header now uses This week's layout: icon, a headline with the count ("Overview: 452 records in your book") and a subtitle line, with the same padding and colours. The help icon and count badge are gone. The column buttons and the four filters moved out of the header onto their own row on the grey below it, where This week's column buttons sit. The column headers also match This week's: title plus one subtitle line, count on the right, and no icon, since the buttons and the coloured edge already name the type. `cockpitOverview` only.
+
+**Follow-up (17 Dec): figures in the header row.** The page header is one row: the book's name on the left (kicker, title with the scope badge on the same line, and the three book-count chips under it), and the five KPI tiles on the right, instead of a second detail row under the name. The tiles are narrower (7.5rem minimum), with labels in sentence case that wrap to two lines rather than being cut off, and a slightly smaller value (`font-scale-2`). Below 64em the figures wrap under the name. `cockpitWorkspace` and `cockpitKpiStrip` only.

@@ -27,6 +27,13 @@ const LABELS = {
   peekIdle: "A short AI briefing on this household, on request.",
   peekLoading: "Writing the briefing…",
   peekError: "The summary couldn't be generated. Expand to try again.",
+  stepAction: {
+    call: "Log call",
+    event: "New event",
+    task: "New task",
+    closeDate: "Update close date"
+  },
+  stepActionFor: "{0}: {1}",
   health: {
     good: "Healthy",
     attention: "Needs attention",
@@ -37,7 +44,7 @@ const LABELS = {
 /** The steps the flow actually takes, shown while it works, so a 5–10 s wait reads as progress. */
 const STEPS = [
   "Gathering members and accounts",
-  "Reading pipeline, tasks and meetings",
+  "Reading pipeline, tasks and events",
   "Reviewing the last 12 months of contact",
   "Writing the briefing"
 ];
@@ -107,6 +114,32 @@ function strings(value) {
     .slice(0, MAX_ITEMS);
 }
 
+/** What a next step can ask for; anything else is a plain bullet. */
+const STEP_ACTIONS = ["call", "event", "task", "closeDate"];
+
+/**
+ * Next steps arrive as objects ({text, action}) from the current template, and as plain
+ * strings from briefings generated before it. Both become the same shape, so an older
+ * cached briefing still renders, just without buttons.
+ */
+function steps(value) {
+  if (!Array.isArray(value)) {
+    return { texts: [], actions: [] };
+  }
+  const texts = [];
+  const actions = [];
+  for (const v of value) {
+    const text =
+      typeof v === "string" ? v : typeof v?.text === "string" ? v.text : "";
+    if (!text.trim() || texts.length >= MAX_ITEMS) {
+      continue;
+    }
+    texts.push(text.trim());
+    actions.push(STEP_ACTIONS.includes(v?.action) ? v.action : null);
+  }
+  return { texts, actions };
+}
+
 /**
  * Turn the model's reply into the briefing's shape. The template asks for raw JSON, but
  * models sometimes wrap it in fences or a sentence, so read from the first "{" to the
@@ -122,6 +155,7 @@ export function parseSummary(raw) {
   if (start !== -1 && end > start) {
     try {
       const json = JSON.parse(text.slice(start, end + 1));
+      const next = steps(json.nextSteps);
       const parsed = {
         headline: typeof json.headline === "string" ? json.headline.trim() : "",
         health: HEALTH_CLASS[json.health] ? json.health : null,
@@ -129,7 +163,8 @@ export function parseSummary(raw) {
           typeof json.healthReason === "string" ? json.healthReason.trim() : "",
         snapshot: strings(json.snapshot),
         watchouts: strings(json.watchouts),
-        nextSteps: strings(json.nextSteps),
+        nextSteps: next.texts,
+        stepActions: next.actions,
         talkingPoints: strings(json.talkingPoints)
       };
       const hasBody = SECTIONS.some((s) => parsed[s.key].length);
@@ -154,6 +189,7 @@ export function parseSummary(raw) {
  * a wall of model text.
  */
 export default class CockpitHouseholdSummary extends LightningElement {
+  /** Shown in the card and the copied text, so a briefing names its family. */
   @api householdName;
 
   status = "idle";
@@ -337,7 +373,20 @@ export default class CockpitHouseholdSummary extends LightningElement {
       icon: sec.icon,
       title: LABELS[sec.key],
       cssClass: `c360-ai-sec c360-ai-sec_${sec.key}`,
-      items: s[sec.key].map((text, i) => ({ key: `${sec.key}-${i}`, text }))
+      items: s[sec.key].map((text, i) => {
+        const action =
+          sec.key === "nextSteps" ? (s.stepActions || [])[i] || null : null;
+        const label = action ? LABELS.stepAction[action] : null;
+        return {
+          key: `${sec.key}-${i}`,
+          text,
+          action,
+          actionLabel: label,
+          actionTitle: label
+            ? LABELS.stepActionFor.replace("{0}", label).replace("{1}", text)
+            : null
+        };
+      })
     }));
   }
 
@@ -363,6 +412,27 @@ export default class CockpitHouseholdSummary extends LightningElement {
   }
 
   // ── Actions ───────────────────────────────────────────────────────────────
+
+  /**
+   * "Prepare for meeting": open the card and make sure a briefing is on it — the cached
+   * one when there is one, a fresh one otherwise. Public so Household 360 can call it
+   * from an upcoming event.
+   */
+  @api
+  prepare() {
+    this.collapsed = false;
+    if (!this.isReady && !this.isLoading) {
+      this.handleGenerate();
+    }
+  }
+
+  /** A next step's button: the host decides what "Log call" or "New task" opens. */
+  handleStepAction(event) {
+    const { action, text } = event.currentTarget.dataset;
+    this.dispatchEvent(
+      new CustomEvent("stepaction", { detail: { action, text } })
+    );
+  }
 
   handleGenerate() {
     const householdId = this._householdId;

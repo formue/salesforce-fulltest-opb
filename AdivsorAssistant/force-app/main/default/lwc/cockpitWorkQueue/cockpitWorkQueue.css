@@ -1,23 +1,33 @@
-/* "This week" in the same framing language as Household 360: a soft grey bucket, one
-   white card per group with a soft-tinted header, neutral rows with a blue selected
-   state, SLDS badges for the record type. All on SLDS 2 global styling hooks; the
-   palette tints have their own dark-mode values. */
+@import "c/cockpitTone";
+
+/* "This week" in the same panel as the Overview and the Household 360 list: a grey card with
+   a soft-blue header, a standard dropdown on the grey, and one white card per group with
+   its own soft header tint. Rows match the lists: object icon, bold name, value on the
+   right, status badge underneath. All on SLDS 2 global styling hooks. */
+
+:host {
+  display: block;
+  min-width: 0;
+}
 
 .c360-queue {
-  padding: var(--slds-g-spacing-3, 0.75rem) var(--slds-g-spacing-4, 1rem)
-    var(--slds-g-spacing-4, 1rem);
+  margin: 0;
+  padding-bottom: var(--slds-g-spacing-3, 0.75rem);
   border: var(--slds-g-sizing-border-1, 1px) solid
     var(--slds-g-color-border-1, #e5e5e5);
   border-radius: var(--slds-g-radius-border-3, 0.75rem);
   background: var(--slds-g-color-surface-container-2, #f3f3f3);
 }
 
-.c360-queue__head {
-  display: flex;
-  gap: var(--slds-g-spacing-4, 1rem);
-  align-items: center;
-  flex-wrap: wrap;
-  margin-bottom: var(--slds-g-spacing-3, 0.75rem);
+/* Two classes, so this wins over the SLDS card header's own spacing. */
+.c360-queue > .c360-queue__head {
+  margin: 0;
+  padding: var(--slds-g-spacing-3, 0.75rem) var(--slds-g-spacing-4, 1rem);
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+  background: var(--slds-g-color-palette-blue-95, #eef4ff);
+  border-bottom: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-palette-blue-90, #d8e6fe);
 }
 
 .c360-queue__title {
@@ -25,13 +35,13 @@
 }
 
 .c360-queue__sub {
-  margin-top: var(--slds-g-spacing-1, 0.25rem);
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
 }
 
 /* 11rem has no sizing hook; it keeps the progress label on one line. */
 .c360-queue__progress {
-  margin-left: auto;
   min-width: 11rem;
+  margin-left: var(--slds-g-spacing-4, 1rem);
 }
 
 .c360-queue__progress-label {
@@ -44,15 +54,21 @@
   height: var(--slds-g-sizing-2, 0.5rem);
   margin-top: var(--slds-g-spacing-1, 0.25rem);
   border-radius: var(--slds-g-radius-border-pill, 999px);
-  background: var(--slds-g-color-surface-container-3, #e5e5e5);
+  background: var(--slds-g-color-palette-blue-90, #d8e6fe);
   overflow: hidden;
 }
 
 .c360-bar__fill {
   height: 100%;
   border-radius: var(--slds-g-radius-border-pill, 999px);
-  background: var(--slds-g-color-accent-container-1, #0176d3);
+  background: var(--slds-g-color-accent-1, #0176d3);
   transition: width 0.25s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .c360-bar__fill {
+    transition: none;
+  }
 }
 
 .c360-queue__loading {
@@ -64,238 +80,387 @@
   color: var(--slds-g-color-success-1, #2e844a);
 }
 
-/* Group filter: neutral pills; the chosen one takes the brand fill, the same as the
-   selected option of the view switcher above it. */
-.c360-chips {
+/* 20rem has no sizing hook; it is a comfortable width for the longest group name. */
+.c360-queue__filters {
   display: flex;
-  gap: var(--slds-g-spacing-2, 0.5rem);
   flex-wrap: wrap;
-  margin-bottom: var(--slds-g-spacing-3, 0.75rem);
-}
-
-.c360-chipbtn {
-  display: inline-flex;
+  gap: var(--slds-g-spacing-3, 0.75rem);
   align-items: center;
-  gap: var(--slds-g-spacing-2, 0.5rem);
-  padding: var(--slds-g-spacing-1, 0.25rem) var(--slds-g-spacing-3, 0.75rem);
-  border: var(--slds-g-sizing-border-1, 1px) solid
-    var(--slds-g-color-border-2, #c9c9c9);
-  border-radius: var(--slds-g-radius-border-pill, 999px);
-  background: var(--slds-g-color-surface-container-1, #ffffff);
-  font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
-  color: var(--slds-g-color-on-surface-2, #2e2e2e);
-  cursor: pointer;
+  padding: var(--slds-g-spacing-3, 0.75rem) var(--slds-g-spacing-3, 0.75rem) 0;
 }
 
-.c360-chipbtn:hover {
-  background: var(--slds-g-color-surface-container-2, #f3f3f3);
+.c360-queue__group {
+  flex: 0 1 20rem;
 }
 
-.c360-chipbtn:focus-visible {
-  outline: var(--slds-g-sizing-border-2, 2px) solid
-    var(--slds-g-color-border-accent-1, #0176d3);
-  outline-offset: var(--slds-g-sizing-border-2, 2px);
+.c360-queue__split {
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
 }
 
-.c360-chipbtn_active,
-.c360-chipbtn_active:hover {
-  border-color: var(--slds-g-color-accent-container-1, #0176d3);
-  background: var(--slds-g-color-accent-container-1, #0176d3);
-  color: var(--slds-g-color-on-accent-1, #ffffff);
-  font-weight: var(--slds-g-font-weight-6, 600);
+.c360-queue__groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--slds-g-spacing-3, 0.75rem);
+  padding: var(--slds-g-spacing-3, 0.75rem) var(--slds-g-spacing-3, 0.75rem) 0;
 }
 
-.c360-chipbtn__n {
-  opacity: 0.85;
-}
-
-/* ── Group cards ────────────────────────────────────────────────────────── */
+/* ── Group cards: white, with a soft header tint per group ─────────────── */
 
 .c360-qgroup {
-  margin-bottom: var(--slds-g-spacing-3, 0.75rem);
-  padding-bottom: var(--slds-g-spacing-1, 0.25rem);
   border: var(--slds-g-sizing-border-1, 1px) solid
-    var(--slds-g-color-border-1, #e5e5e5);
-  border-radius: var(--slds-g-radius-border-3, 0.75rem);
-  background: var(--slds-g-color-surface-container-1, #ffffff);
-}
-
-.c360-qgroup:last-child {
-  margin-bottom: 0;
+    var(--slds-g-color-border-2, #c9c9c9);
+  border-radius: var(--slds-g-radius-border-2, 0.25rem);
+  background: var(--slds-g-color-surface-1, #ffffff);
+  /* The type's colour runs down the card's left edge as well as its header. */
+  border-left: var(--slds-g-sizing-border-4, 4px) solid var(--c360-tone-strong);
 }
 
 .c360-qgroup__head {
-  display: flex;
   gap: var(--slds-g-spacing-2, 0.5rem);
-  align-items: baseline;
-  flex-wrap: wrap;
-  padding: var(--slds-g-spacing-2, 0.5rem) var(--slds-g-spacing-4, 1rem);
+  padding: var(--slds-g-spacing-2, 0.5rem) var(--slds-g-spacing-3, 0.75rem);
   border-top-left-radius: inherit;
   border-top-right-radius: inherit;
-  border-bottom: var(--slds-g-sizing-border-1, 1px) solid
-    var(--c360-group-edge, #d8e6fe);
-  background: var(--c360-group-tint, #eef4ff);
-}
-
-.c360-qgroup_blue {
-  --c360-group-tint: var(--slds-g-color-palette-blue-95, #eef4ff);
-  --c360-group-edge: var(--slds-g-color-palette-blue-90, #d8e6fe);
-}
-.c360-qgroup_green {
-  --c360-group-tint: var(--slds-g-color-palette-green-95, #ebf7e6);
-  --c360-group-edge: var(--slds-g-color-palette-green-90, #cdefc4);
-}
-.c360-qgroup_purple {
-  --c360-group-tint: var(--slds-g-color-palette-purple-95, #f6f2fb);
-  --c360-group-edge: var(--slds-g-color-palette-purple-90, #ece1f9);
-}
-.c360-qgroup_orange {
-  --c360-group-tint: var(--slds-g-color-palette-orange-95, #fef1ec);
-  --c360-group-edge: var(--slds-g-color-palette-orange-90, #ffdfd1);
 }
 
 .c360-qgroup__title {
   color: var(--slds-g-color-on-surface-3, #181818);
 }
 
+/* A folded section is its header alone. */
+.c360-qgroup_closed > .c360-qgroup__head {
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
+}
+
+/* The section title is its fold toggle: the whole title is the target, with a chevron
+   that says which way it goes. */
+.c360-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--slds-g-spacing-2, 0.5rem);
+  max-width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.c360-fold:hover {
+  text-decoration: underline;
+}
+
+.c360-fold:focus-visible {
+  outline: var(--slds-g-sizing-border-2, 2px) solid
+    var(--slds-g-color-accent-1, #0176d3);
+  outline-offset: var(--slds-g-sizing-border-2, 2px);
+  border-radius: var(--slds-g-radius-border-1, 0.125rem);
+}
+
 .c360-qgroup__sub {
   color: var(--slds-g-color-on-surface-1, #5c5c5c);
 }
 
-.c360-qgroup__items {
-  list-style: none;
+/* ── Rows: the same anatomy as the list rows ───────────────────────────── */
+
+.c360-qrow {
+  border-bottom: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-1, #e5e5e5);
 }
 
-/* ── Rows ───────────────────────────────────────────────────────────────── */
+.c360-qrow:last-child {
+  border-bottom: 0;
+}
 
 .c360-qitem {
   display: flex;
   gap: var(--slds-g-spacing-3, 0.75rem);
   align-items: center;
-  padding: 0 var(--slds-g-spacing-4, 1rem) 0 var(--slds-g-spacing-3, 0.75rem);
-  border-bottom: var(--slds-g-sizing-border-1, 1px) solid
-    var(--slds-g-color-border-1, #e5e5e5);
-  border-left: var(--slds-g-sizing-border-4, 4px) solid transparent;
-}
-
-li:last-child > .c360-qitem {
-  border-bottom: 0;
+  padding-right: var(--slds-g-spacing-3, 0.75rem);
 }
 
 .c360-qitem:hover {
   background: var(--slds-g-color-surface-container-2, #f3f3f3);
 }
 
-/* Selected: the same soft blue and brand bar as a selected household in Household 360.
+/* Selected: a soft fill and a bar in the record type's own colour, as in every list.
    Never an accent "container" fill — in SLDS 2 that is dark, meant for white text. */
 .c360-qitem_selected,
 .c360-qitem_selected:hover {
-  background: var(--slds-g-color-palette-blue-95, #eef4ff);
-  border-left-color: var(--slds-g-color-accent-1, #0176d3);
+  background: var(--c360-tone-tint);
+  box-shadow: inset var(--slds-g-sizing-border-4, 3px) 0 0
+    var(--c360-tone-strong);
+}
+
+/* Row actions: out of the way until the row is hovered or reached by keyboard, and
+   always shown where there is no hover (touch). Opacity, not display, so they stay in
+   the tab order and appear the moment they receive focus. */
+.c360-hoveract {
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.c360-qitem:hover .c360-hoveract,
+.c360-qitem:focus-within .c360-hoveract {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .c360-hoveract {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .c360-hoveract {
+    transition: none;
+  }
 }
 
 /* The row's clickable area as a real button, so it is reachable by keyboard. */
 .c360-qitem__select {
   flex: 1 1 auto;
   min-width: 0;
-  display: flex;
-  gap: var(--slds-g-spacing-3, 0.75rem);
-  align-items: center;
-  padding: var(--slds-g-spacing-2, 0.5rem) 0;
-  background: transparent;
-  border: 0;
-  cursor: pointer;
+  padding: var(--slds-g-spacing-2, 0.5rem) var(--slds-g-spacing-3, 0.75rem);
   text-align: left;
-  font: inherit;
-  color: inherit;
+  color: var(--slds-g-color-on-surface-2, #2e2e2e);
 }
 
 .c360-qitem__select:focus-visible {
   outline: var(--slds-g-sizing-border-2, 2px) solid
-    var(--slds-g-color-border-accent-1, #0176d3);
+    var(--slds-g-color-accent-1, #0176d3);
   outline-offset: calc(-1 * var(--slds-g-sizing-border-2, 2px));
-  border-radius: var(--slds-g-radius-border-1, 0.25rem);
 }
 
-.c360-qitem__main {
-  flex: 1 1 auto;
+.c360-qitem__media {
+  align-items: flex-start;
+}
+
+.c360-qitem__body {
   min-width: 0;
-  display: flex;
-  flex-direction: column;
+}
+
+.c360-qitem__top {
+  gap: var(--slds-g-spacing-2, 0.5rem);
 }
 
 .c360-qitem__title {
-  font-size: var(--slds-g-font-scale-1, 0.875rem);
-  font-weight: var(--slds-g-font-weight-6, 600);
+  min-width: 0;
   color: var(--slds-g-color-on-surface-3, #181818);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.c360-qitem__detail {
-  font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
-  color: var(--slds-g-color-on-surface-1, #5c5c5c);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.c360-qitem__right {
-  flex: 0 0 auto;
-  text-align: right;
 }
 
 .c360-qitem__value {
-  display: block;
-  font-size: var(--slds-g-font-scale-base, 0.8125rem);
   font-weight: var(--slds-g-font-weight-6, 600);
   color: var(--slds-g-color-on-surface-3, #181818);
-  white-space: nowrap;
+}
+
+.c360-qitem__meta {
+  margin-top: var(--slds-g-spacing-1, 0.25rem);
+  gap: var(--slds-g-spacing-2, 0.5rem);
 }
 
 .c360-qitem__age {
-  display: block;
-  font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
-  color: var(--slds-g-color-error-1, #b91c1c);
-  white-space: nowrap;
+  margin: 0;
 }
 
-/* A standard neutral button; only its flex behaviour is set here. */
+.c360-status__icon {
+  margin-right: var(--slds-g-spacing-1, 0.25rem);
+}
+
+.c360-qitem__detail {
+  min-width: 0;
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
+}
+
 .c360-qitem__open {
   flex: 0 0 auto;
 }
 
-/* ── Record-type badges: decoration, so palette tints with a 60-point text gap ─ */
+.c360-empty {
+  padding: var(--slds-g-spacing-6, 1.5rem) var(--slds-g-spacing-3, 0.75rem);
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
+  text-align: center;
+}
 
-/* 4.6rem has no sizing hook; it lines the badges up in a column down the group. */
-.c360-tag {
-  flex: 0 0 auto;
-  min-width: 4.6rem;
-  justify-content: center;
+/* Birthdays sit under the work as their own card, in the Person Account colour, with
+   the same inset as the group cards so all their edges line up. */
+.c360-queue__extra {
+  padding: var(--slds-g-spacing-3, 0.75rem) var(--slds-g-spacing-3, 0.75rem) 0;
+}
+
+.c360-bday {
   margin: 0;
 }
 
-.c360-tag_mandate {
-  background: var(--slds-g-color-palette-green-90, #cdefc4);
-  color: var(--slds-g-color-palette-green-30, #194e31);
-}
-.c360-tag_household {
-  background: var(--slds-g-color-palette-blue-90, #d8e6fe);
-  color: var(--slds-g-color-palette-blue-30, #023248);
-}
-.c360-tag_lead {
-  background: var(--slds-g-color-palette-purple-90, #ece1f9);
-  color: var(--slds-g-color-palette-purple-30, #481a54);
-}
-.c360-tag_task {
-  background: var(--slds-g-color-palette-orange-90, #ffdfd1);
-  color: var(--slds-g-color-palette-orange-30, #5f3e02);
+/* A round birthday (50, 60, 70 …) stands out: worth more than a message. */
+.c360-bday_round {
+  background: var(--c360-tone-soft);
+  border: var(--slds-g-sizing-border-1, 1px) solid var(--c360-tone-edge);
+  color: var(--slds-g-color-on-surface-3, #181818);
 }
 
-.c360-empty {
-  padding: var(--slds-g-spacing-6, 1.5rem) var(--slds-g-spacing-2, 0.5rem);
-  font-size: var(--slds-g-font-scale-base, 0.8125rem);
+.c360-bdays__none,
+.c360-bdays__note {
+  padding: var(--slds-g-spacing-2, 0.5rem) var(--slds-g-spacing-3, 0.75rem);
+}
+
+/* ── Layout switch: Columns · List, an SLDS button group in the header ───────── */
+
+.c360-qlayout {
+  margin-left: var(--slds-g-spacing-4, 1rem);
+}
+
+.c360-qlayout__btn,
+.c360-qcols__btn {
+  gap: var(--slds-g-spacing-1, 0.25rem);
+  padding: 0 var(--slds-g-spacing-3, 0.75rem);
+  border: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-2, #aeaeae);
+  background: var(--slds-g-color-surface-container-1, #ffffff);
+  color: var(--slds-g-color-on-surface-2, #2e2e2e);
+}
+
+.c360-qlayout__btn_on {
+  border-color: var(--slds-g-color-palette-blue-50, #0176d3);
+  background: var(--slds-g-color-palette-blue-95, #eef4ff);
+  color: var(--slds-g-color-on-surface-3, #181818);
+  font-weight: var(--slds-g-font-weight-6, 600);
+}
+
+/* ── Column toggles: on, a column's button takes its type's tint ─────────────── */
+
+.c360-qcols__toggles {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+}
+
+.c360-qcols__btn_on {
+  border-color: var(--c360-tone-edge);
+  background: var(--c360-tone-tint);
+  box-shadow: inset 0 calc(-1 * var(--slds-g-sizing-border-3, 3px)) 0
+    var(--c360-tone-strong);
+  color: var(--c360-tone-ink);
+  font-weight: var(--slds-g-font-weight-6, 600);
+}
+
+.c360-qcols__btn:disabled {
+  border-color: var(--slds-g-color-border-1, #c9c9c9);
+  background: var(--slds-g-color-surface-container-2, #f3f3f3);
+  box-shadow: none;
   color: var(--slds-g-color-on-surface-1, #5c5c5c);
-  text-align: center;
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* The last column showing is disabled to keep it on, but it is still on. */
+.c360-qcols__btn_on:disabled {
+  border-color: var(--c360-tone-edge);
+  background: var(--c360-tone-tint);
+  color: var(--c360-tone-ink);
+  opacity: 1;
+}
+
+/* ── Columns: one white card per kind of work, side by side ──────────────────── */
+
+/* The column count comes from the component (inline grid-template-columns); each keeps
+   at least 15rem, and past that the row scrolls sideways. The columns stretch to the
+   tallest one so they end level. */
+.c360-qcols {
+  display: grid;
+  gap: var(--slds-g-spacing-3, 0.75rem);
+  align-items: stretch;
+  overflow-x: auto;
+  padding: var(--slds-g-spacing-3, 0.75rem) var(--slds-g-spacing-3, 0.75rem) 0;
+}
+
+/* A record open: its column on the left third, the record on the right two thirds. */
+.c360-qcols_focus {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: start;
+  overflow-x: visible;
+}
+
+.c360-qcols_focus .c360-qcol {
+  position: sticky;
+  top: 0;
+}
+
+.c360-qcols__back {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--slds-g-spacing-3, 0.75rem);
+}
+
+.c360-qcols__crumb {
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
+}
+
+.c360-qcols__detail {
+  min-width: 0;
+}
+
+/* No record's column found (it left the queue): the record takes the whole width. */
+.c360-qcols_focus .c360-qcols__back + .c360-qcols__detail {
+  grid-column: 1 / -1;
+}
+
+.c360-qcol {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+  border: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-2, #c9c9c9);
+  border-left: var(--slds-g-sizing-border-4, 4px) solid var(--c360-tone-strong);
+  border-radius: var(--slds-g-radius-border-2, 0.25rem);
+  background: var(--slds-g-color-surface-1, #ffffff);
+}
+
+.c360-qcol__head {
+  flex: none;
+  gap: var(--slds-g-spacing-2, 0.5rem);
+  padding: var(--slds-g-spacing-2, 0.5rem) var(--slds-g-spacing-3, 0.75rem);
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+}
+
+.c360-qcol__title {
+  color: var(--slds-g-color-on-surface-3, #181818);
+}
+
+/* Each list scrolls on its own inside its column. 36rem (no sizing hook) is the cap
+   before the column is measured, and on narrow screens where the columns stack. */
+.c360-qcol__items {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 36rem;
+  overflow-y: auto;
+}
+
+.c360-qcol_fit .c360-qcol__items {
+  max-height: none;
+}
+
+.c360-qitem__name {
+  min-width: 0;
+  font-weight: var(--slds-g-font-weight-6, 600);
+  color: var(--slds-g-color-on-surface-3, #181818);
+}
+
+.c360-qitem__sub {
+  display: block;
+  margin-top: var(--slds-g-spacing-1, 0.25rem);
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
+}
+
+@media (max-width: 48em) {
+  .c360-qcols,
+  .c360-qcols_focus {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .c360-qcols_focus .c360-qcol {
+    position: static;
+  }
 }

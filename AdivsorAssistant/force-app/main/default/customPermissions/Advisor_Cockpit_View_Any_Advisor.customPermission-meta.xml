@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata">
     <isLicensed>false</isLicensed>
-    <label>Advisor Cockpit: View Any Advisor</label>
+    <label>Advisor Cockpit: View Advisors in My Department</label>
     <description
-  >Shows the advisor picker in the Advisor 360 Cockpit. It only re-points the ownership filter: queries still run as the viewer, with sharing and USER_MODE, so it grants no access to records the viewer cannot already open. Not Login As.</description>
+  >Advisor 360 Cockpit picker for advisors whose role is below the viewer's role. Data is still read with the viewer's own access (with sharing, USER_MODE), so it grants no new record access. Not Login As.</description>
 </CustomPermission>

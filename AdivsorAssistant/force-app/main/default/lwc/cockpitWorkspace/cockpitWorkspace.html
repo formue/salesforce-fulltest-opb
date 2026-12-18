@@ -1,0 +1,338 @@
+<template>
+  <div class="c360-root">
+    <!-- The standard Salesforce page header, the same on every tab: whose book this is
+         and which slice of it is on screen. -->
+    <div class="slds-page-header c360-page">
+      <div class="slds-page-header__row c360-page__row">
+        <div class="slds-page-header__col-title c360-page__id">
+          <div class="slds-media slds-media_center">
+            <div class="slds-media__figure">
+              <lightning-icon
+                alternative-text=""
+                icon-name="standard:customer_360"
+              ></lightning-icon>
+            </div>
+            <div class="slds-media__body">
+              <span class="slds-text-body_small c360-page__kicker"
+                >{labels.title}</span
+              >
+              <!-- Whose book and which slice of it, on one line. -->
+              <div class="slds-page-header__name c360-page__name">
+                <div class="slds-page-header__name-title">
+                  <h1
+                    class="slds-page-header__title slds-truncate c360-head__title"
+                    title={bookTitle}
+                  >
+                    {bookTitle}
+                  </h1>
+                </div>
+                <div
+                  class="slds-page-header__name-switcher c360-page__scopewrap"
+                >
+                  <span class="slds-badge slds-badge_lightest c360-page__scope">
+                    <lightning-icon
+                      alternative-text=""
+                      class="c360-page__scope-icon"
+                      icon-name={scopeIcon}
+                      size="xx-small"
+                    ></lightning-icon>
+                    {scopeLabel}
+                  </span>
+                  <!-- What a team book adds, on request rather than as a line on every tab. -->
+                  <template lwc:if={isTeamScope}>
+                    <lightning-helptext
+                      class="c360-page__scopehelp"
+                      content={labels.teamNote}
+                    ></lightning-helptext>
+                  </template>
+                </div>
+              </div>
+              <!-- The book by type: how many households, Person and Business Accounts,
+                   and how many of each are owned and how many come from a team. -->
+              <template lwc:if={hasBookCounts}>
+                <ul class="c360-page__book">
+                  <template for:each={bookCounts} for:item="b">
+                    <li
+                      key={b.key}
+                      class="c360-page__bookitem"
+                      aria-label={b.ariaLabel}
+                    >
+                      <lightning-icon
+                        alternative-text=""
+                        icon-name={b.icon}
+                        size="x-small"
+                      ></lightning-icon>
+                      <span class="c360-page__booklabel" aria-hidden="true"
+                        >{b.label}</span
+                      >
+                      <strong class="c360-page__booktotal" aria-hidden="true"
+                        >{b.totalText}</strong
+                      >
+                      <template lwc:if={b.splitText}>
+                        <span
+                          class="c360-page__booksplit slds-text-color_weak"
+                          aria-hidden="true"
+                          >{b.splitText}</span
+                        >
+                      </template>
+                    </li>
+                  </template>
+                </ul>
+              </template>
+            </div>
+          </div>
+        </div>
+        <!-- The book's five key figures beside the name, in the same header row, so the
+             header stays one block high. On a narrow screen they wrap under the name. -->
+        <div class="c360-page__kpis">
+          <div class={kpiWrapClass}>
+            <c-cockpit-kpi-strip
+              kpis={kpis}
+              loading={kpiLoading}
+            ></c-cockpit-kpi-strip>
+          </div>
+          <template lwc:if={kpiError}>
+            <p class="slds-text-color_error slds-m-top_x-small" role="alert">
+              {kpiError}
+            </p>
+          </template>
+        </div>
+      </div>
+    </div>
+
+    <!-- Viewing someone else's book is visually unmistakable, and says plainly that the
+         data is read with your own access rather than theirs. -->
+    <template lwc:if={isViewingOther}>
+      <div class="c360-viewas" role="status">
+        <span class="c360-viewas__text">
+          {labels.viewingPrefix}
+          <strong class="c360-viewas__gap">{viewingName}</strong>
+          <span class="c360-viewas__gap">{labels.viewingSuffix}</span>
+        </span>
+        <button
+          type="button"
+          class="c360-viewas__back"
+          onclick={handleBackToMine}
+        >
+          {labels.backToMine}
+        </button>
+      </div>
+    </template>
+
+    <div class="slds-m-bottom_small">
+      <c-cockpit-control-bar
+        scope={scope}
+        view={view}
+        search-term={searchTerm}
+        advisors={advisors}
+        advisors-loading={advisorsLoading}
+        advisor-id={advisorId}
+        can-view-any={canViewAny}
+        relation-filter={relationFilter}
+        tab-counts={tabCounts}
+        team-roles={teamRoles}
+        team-role={teamRole}
+        open-in={openIn}
+        onrolechange={handleRoleChange}
+        onopeninchange={handleOpenInChange}
+        onsearchchange={handleSearchChange}
+        onscopechange={handleScopeChange}
+        onrelationchange={handleRelationChange}
+        onbookchange={handleBookChange}
+        onviewchange={handleViewChange}
+        onadvisorchange={handleAdvisorChange}
+        onrefresh={handleRefresh}
+        onprefetch={handlePrefetch}
+        onadvisorsneeded={handleAdvisorsNeeded}
+        onrolesneeded={handleRolesNeeded}
+      ></c-cockpit-control-bar>
+    </div>
+
+    <!-- Loading strip: a running bar and a checklist of what is being fetched, each part
+         ticked off as it lands, with a running timer. Zero height and sticky, so it never
+         pushes the content down. Only the stable line below is announced — once when the
+         load starts and once when it is done — the ticks and seconds are visual. -->
+    <div class="c360-busy">
+      <span class="slds-assistive-text" role="status" aria-live="polite"
+        >{busyAnnouncement}</span
+      >
+      <template lwc:if={busy}>
+        <div class="c360-busy__bar" aria-hidden="true">
+          <span class="c360-busy__run"></span>
+        </div>
+        <div class="c360-busy__pill" aria-hidden="true">
+          <span class="c360-busy__spin"></span>
+          <span class="c360-busy__text">{busyText}</span>
+          <ul class="c360-busy__list">
+            <template for:each={busyItems} for:item="item">
+              <li key={item.key} class={item.cssClass} data-state={item.state}>
+                <template lwc:if={item.done}>
+                  <lightning-icon
+                    icon-name="utility:check"
+                    size="xx-small"
+                    variant="success"
+                    alternative-text=""
+                  ></lightning-icon>
+                </template>
+                <template lwc:else>
+                  <span class="c360-busy__dot"></span>
+                </template>
+                <span>{item.label}</span>
+              </li>
+            </template>
+          </ul>
+          <template lwc:if={busyClock}>
+            <span class="c360-busy__clock">{busyClock}</span>
+          </template>
+        </div>
+      </template>
+    </div>
+    <template lwc:if={isQueueView}>
+      <div class={splitClass}>
+        <c-cockpit-work-queue
+          queue={queue}
+          loading={queueLoading}
+          error={queueError}
+          birthdays={birthdays}
+          birthdays-loading={birthdaysLoading}
+          birthdays-error={birthdaysError}
+          selected-id={focusRecordId}
+          active-group={activeGroup}
+          advisor-name={advisorName}
+          layout={queueLayout}
+          ongroupfilter={handleGroupFilter}
+          onlayoutchange={handleQueueLayout}
+          onback={handleQueueBack}
+          onrecordselect={handleRecordSelect}
+          onnavrequest={handleNavRequest}
+          onrowaction={handleRowAction}
+        >
+          <!-- Columns: the record opens inside This week, beside its own column. -->
+          <template lwc:if={queueDetailInside}>
+            <c-cockpit-record-detail
+              slot="detail"
+              detail={detail}
+              loading={detailLoading}
+              error={detailError}
+              requested={detailRequested}
+              reason={selectionReason}
+              relation={selectedRelation}
+              relation-label={selectedRelationLabel}
+              relation-prefix={relationPrefix}
+              onnavrequest={handleNavRequest}
+              onlogrequest={handleLogRequest}
+              ontaskeditrequest={handleTaskEditRequest}
+              onhouseholdopen={handleHouseholdOpen}
+            ></c-cockpit-record-detail>
+          </template>
+        </c-cockpit-work-queue>
+
+        <!-- List: the record opens beside the whole queue. -->
+        <template lwc:if={queueDetailBeside}>
+          <c-cockpit-record-detail
+            detail={detail}
+            loading={detailLoading}
+            error={detailError}
+            requested={detailRequested}
+            reason={selectionReason}
+            relation={selectedRelation}
+            relation-label={selectedRelationLabel}
+            relation-prefix={relationPrefix}
+            onnavrequest={handleNavRequest}
+            onlogrequest={handleLogRequest}
+            ontaskeditrequest={handleTaskEditRequest}
+            onhouseholdopen={handleHouseholdOpen}
+          ></c-cockpit-record-detail>
+        </template>
+      </div>
+    </template>
+
+    <!-- Overview: leads, households, accounts and opportunities in columns. A selected
+         record keeps its column on the left third and opens in the right two thirds; a
+         household opens the full Household 360 view there. -->
+    <template lwc:elseif={isOverviewView}>
+      <div class={overviewClass}>
+        <c-cockpit-overview
+          list={overviewList}
+          loading={overviewLoading}
+          error={overviewError}
+          households={household360List}
+          households-loading={household360ListLoading}
+          households-error={household360ListError}
+          selected-id={overviewSelectedId}
+          selected-type={overviewSelectedType}
+          search-term={searchTerm}
+          onrecordselect={handleRecordSelect}
+          onrowaction={handleRowAction}
+          onback={handleOverviewBack}
+        >
+          <template lwc:if={householdOpen}>
+            <c-cockpit-household360
+              slot="detail"
+              household-id={activeHouseholdId}
+              relation={activeHouseholdRelation}
+              relation-label={activeHouseholdRelationLabel}
+              relation-prefix={relationPrefix}
+              onnavrequest={handleNavRequest}
+              onlogrequest={handleHouseholdLogRequest}
+              ondatachange={handleHouseholdDataChange}
+            ></c-cockpit-household360>
+          </template>
+          <template lwc:elseif={showOverviewDetail}>
+            <c-cockpit-record-detail
+              slot="detail"
+              detail={detail}
+              loading={detailLoading}
+              error={detailError}
+              requested={detailRequested}
+              reason={selectionReason}
+              relation={selectedRelation}
+              relation-label={selectedRelationLabel}
+              relation-prefix={relationPrefix}
+              onnavrequest={handleNavRequest}
+              onlogrequest={handleLogRequest}
+              ontaskeditrequest={handleTaskEditRequest}
+              onhouseholdopen={handleHouseholdOpen}
+            ></c-cockpit-record-detail>
+          </template>
+        </c-cockpit-overview>
+      </div>
+    </template>
+
+    <template lwc:elseif={isPipelineView}>
+      <div class={pipelineSplitClass}>
+        <c-cockpit-pipeline
+          pipeline={pipeline}
+          loading={pipelineLoading}
+          error={pipelineError}
+          selected-id={focusRecordId}
+          onrecordselect={handleRecordSelect}
+          onrowaction={handleRowAction}
+        ></c-cockpit-pipeline>
+
+        <template lwc:if={hasSelection}>
+          <c-cockpit-record-detail
+            detail={detail}
+            loading={detailLoading}
+            error={detailError}
+            requested={detailRequested}
+            reason={selectionReason}
+            relation={selectedRelation}
+            relation-label={selectedRelationLabel}
+            relation-prefix={relationPrefix}
+            onnavrequest={handleNavRequest}
+            onlogrequest={handleLogRequest}
+            ontaskeditrequest={handleTaskEditRequest}
+            onhouseholdopen={handleHouseholdOpen}
+          ></c-cockpit-record-detail>
+        </template>
+      </div>
+    </template>
+
+    <c-cockpit-nav-confirm
+      open={navPending}
+      record-label={navLabel}
+      onchoose={handleNavChoice}
+    ></c-cockpit-nav-confirm>
+  </div>
+</template>

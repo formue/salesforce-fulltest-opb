@@ -21,6 +21,14 @@
           </header>
           <div class="slds-modal__content slds-p-around_medium">
             <p id="navconfirm-body" class="c360-modal__body">{bodyText}</p>
+            <lightning-input
+              class="c360-modal__remember"
+              type="checkbox"
+              label={labels.remember}
+              field-level-help={labels.rememberHelp}
+              checked={remember}
+              onchange={handleRemember}
+            ></lightning-input>
           </div>
           <footer class="slds-modal__footer c360-modal__actions">
             <button

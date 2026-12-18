@@ -295,6 +295,13 @@
   margin-top: var(--slds-g-spacing-1, 0.25rem);
 }
 
+/* A next step with an action: the sentence, then a small button that does it. */
+.c360-ai-item__go {
+  display: inline-block;
+  margin-left: var(--slds-g-spacing-2, 0.5rem);
+  vertical-align: middle;
+}
+
 .c360-ai__plain {
   margin: 0 0 var(--slds-g-spacing-2, 0.5rem);
   font-size: var(--slds-g-font-scale-neg-1, 0.8125rem);

@@ -1,0 +1,13 @@
+<template>
+  <template lwc:if={show}>
+    <span class={badgeClass} title={text}>
+      <lightning-icon
+        alternative-text=""
+        class="c360-rel__icon"
+        icon-name={iconName}
+        size="xx-small"
+      ></lightning-icon>
+      <span class="slds-truncate">{text}</span>
+    </span>
+  </template>
+</template>

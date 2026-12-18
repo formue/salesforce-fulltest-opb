@@ -18,6 +18,11 @@ public with sharing class AdvisorCockpitSummaryService {
   @TestVisible
   private static Map<String, Object> stubbedFlowOutputs;
 
+  /**
+   * Generates the AI briefing for one household and returns the template's JSON
+   * (headline, health, sections, next steps). Throws a readable AuraHandledException when
+   * the household is missing or not visible, or when the flow or the model fails.
+   */
   @AuraEnabled
   public static String generateHouseholdSummary(String householdId) {
     Id hhId = toAccountId(householdId);

@@ -1,0 +1,15 @@
+/* The list is long (up to 300 advisors), so it scrolls inside its own height. */
+.c360-ap__dropdown {
+  max-height: var(--slds-g-sizing-15, 20rem);
+  overflow-y: auto;
+}
+
+.c360-ap__count {
+  padding: var(--slds-g-spacing-2, 0.5rem) var(--slds-g-spacing-3, 0.75rem) 0;
+}
+
+.c360-ap__check {
+  align-self: center;
+  margin-inline-start: auto;
+  --slds-c-icon-color-foreground-default: var(--slds-g-color-accent-1, #0176d3);
+}

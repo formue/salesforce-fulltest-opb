@@ -7,6 +7,11 @@
 private class AdvisorCockpitSummaryServiceTest {
   private static final String HOUSEHOLD_RT = 'IndustriesHousehold';
 
+  @TestSetup
+  static void bypassOrgTriggers() {
+    AdvisorCockpitTestFactory.bypassTriggersForRunningUser();
+  }
+
   private static Id insertHousehold() {
     Account hh = new Account(
       Name = 'Summary Test Household',

@@ -106,4 +106,25 @@ describe("c-cockpit-nav-confirm", () => {
     );
     expect(handler).not.toHaveBeenCalled();
   });
+
+  it("remembers the choice by default, and not when unticked or cancelled", async () => {
+    const el = mount({ open: true, recordLabel: "Dale" });
+    await flush();
+    const handler = jest.fn();
+    el.addEventListener("choose", handler);
+    const box = q(el, ".c360-modal__remember");
+    expect(box.checked).toBe(true);
+
+    q(el, ".c360-modal__primary").click();
+    expect(handler.mock.calls[0][0].detail).toEqual({
+      choice: "newtab",
+      remember: true
+    });
+
+    box.checked = false;
+    box.dispatchEvent(new CustomEvent("change"));
+    await flush();
+    q(el, ".c360-modal__primary").click();
+    expect(handler.mock.calls[1][0].detail.remember).toBe(false);
+  });
 });

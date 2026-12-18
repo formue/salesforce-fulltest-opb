@@ -1,16 +1,17 @@
 <template>
-  <div class="c360-detail">
+  <div class={rootClass}>
     <!-- Announce only the loaded record, not the whole panel. A panel-wide aria-live made
          a screen reader re-read every stat and row on each selection. -->
     <span class="slds-assistive-text" role="status" aria-live="polite"
       >{announcement}</span
     >
     <template lwc:if={loading}>
-      <div class="c360-detail__state">
-        <lightning-spinner
-          alternative-text={labels.loading}
-          size="small"
-        ></lightning-spinner>
+      <div
+        class="c360-detail__state"
+        aria-busy="true"
+        aria-label={labels.loading}
+      >
+        <c-cockpit-skeleton variant="panel" rows="3"></c-cockpit-skeleton>
       </div>
     </template>
 
@@ -42,17 +43,28 @@
     <template lwc:else>
       <!-- Header. Branches per type because the three records genuinely differ. -->
       <header class="c360-detail__head">
-        <span class={avatarClass} aria-hidden="true">{initials}</span>
+        <lightning-icon
+          class="c360-detail__icon"
+          icon-name={kind.icon}
+          alternative-text={kind.label}
+          size="medium"
+        ></lightning-icon>
         <div class="c360-detail__ident">
           <h2 class="c360-detail__name" tabindex="-1">{detail.name}</h2>
           <p class="c360-detail__sub">{detail.subtitle}</p>
           <div class="c360-detail__chips">
+            <!-- The header icon names the record type, so no type badge repeats it. -->
             <template lwc:if={hasStatus}>
               <span class={statusClass}>{statusLabel}</span>
             </template>
             <template for:each={chips} for:item="chip">
               <span key={chip.key} class={chip.cssClass}>{chip.label}</span>
             </template>
+            <c-cockpit-relation-badge
+              relation={relation}
+              label={relationLabel}
+              prefix={relationPrefix}
+            ></c-cockpit-relation-badge>
           </div>
         </div>
         <div class="c360-detail__actions">
@@ -78,14 +90,17 @@
               onclick={handleLog}
             ></lightning-button>
           </template>
-          <lightning-button
-            label={labels.newTask}
-            onclick={handleNewTask}
-          ></lightning-button>
-          <lightning-button
-            label={labels.newEvent}
-            onclick={handleNewEvent}
-          ></lightning-button>
+          <!-- A task is not something another task can be Related To, so it edits instead. -->
+          <template lwc:if={canLog}>
+            <lightning-button
+              label={labels.newTask}
+              onclick={handleNewTask}
+            ></lightning-button>
+            <lightning-button
+              label={labels.newEvent}
+              onclick={handleNewEvent}
+            ></lightning-button>
+          </template>
           <lightning-button
             label={labels.open}
             onclick={handleOpen}
@@ -119,7 +134,7 @@
 
       <!-- Stage funnel, mandates only -->
       <template lwc:if={hasStages}>
-        <ol class="c360-steps" aria-label="Mandate stage">
+        <ol class="c360-steps" aria-label="Opportunity stage">
           <template for:each={stages} for:item="step">
             <li
               key={step.key}

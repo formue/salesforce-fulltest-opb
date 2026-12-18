@@ -35,10 +35,11 @@ const LABELS = {
  * as on the record page — and a validation message is shown inline, in the card, where
  * the advisor is looking.
  *
- * Shown under the opportunities table for the one deal the advisor opened, so the stage
- * path appears once rather than on every row.
+ * Household 360 shows one card per open deal in its Open opportunities section, the
+ * first two at once and the rest behind "View all".
  */
 export default class CockpitOppCard extends LightningElement {
+  /** One open opportunity from `getHouseholdOverview`. */
   @api opp;
 
   stageValues = [];

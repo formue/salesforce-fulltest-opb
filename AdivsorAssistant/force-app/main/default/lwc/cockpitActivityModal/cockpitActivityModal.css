@@ -1,0 +1,47 @@
+/* The body keeps one height from open to loaded, so the dialog never grows under the
+   cursor. 24rem fits the task form; there is no sizing hook that large. */
+.c360-am {
+  position: relative;
+  min-height: 24rem;
+}
+
+/* The form renders (it must, to load) but stays out of sight until it has its fields. */
+.c360-am_loading .c360-am__form {
+  visibility: hidden;
+}
+
+.c360-am__placeholder {
+  position: absolute;
+  inset: 0;
+}
+
+.c360-am__section {
+  margin-block-end: var(--slds-g-spacing-4, 1rem);
+}
+
+.c360-am__section:last-of-type {
+  margin-block-end: 0;
+}
+
+.c360-am__content {
+  padding-inline: var(--slds-g-spacing-2, 0.5rem);
+}
+
+.c360-am__links {
+  display: block;
+  margin-block-end: var(--slds-g-spacing-2, 0.5rem);
+}
+
+.c360-am__error,
+.c360-am__hint {
+  margin-block-end: var(--slds-g-spacing-2, 0.5rem);
+}
+
+/* The contact type sits above the form, apart from its sections. */
+.c360-am__kind {
+  margin-block-end: var(--slds-g-spacing-4, 1rem);
+}
+
+.c360-am__help {
+  margin-block-start: var(--slds-g-spacing-1, 0.25rem);
+}

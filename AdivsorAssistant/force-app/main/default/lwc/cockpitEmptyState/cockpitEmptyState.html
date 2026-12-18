@@ -1,0 +1,84 @@
+<template>
+  <!-- SLDS illustration blueprint, compact. The drawing is decorative: the title and the
+       line under it carry the message, so screen readers skip the SVG. -->
+  <div class={rootClass} role="status">
+    <svg
+      class="slds-illustration__svg c360-empty__svg"
+      viewBox="0 0 120 72"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <template lwc:if={isDone}>
+        <circle
+          class="slds-illustration__fill-secondary"
+          cx="60"
+          cy="36"
+          r="28"
+        ></circle>
+        <path
+          class="slds-illustration__stroke-primary"
+          d="M46 37 l10 10 l19 -21"
+          fill="none"
+          stroke-width="5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        ></path>
+      </template>
+      <template lwc:elseif={isSearch}>
+        <circle
+          class="slds-illustration__fill-secondary slds-illustration__stroke-primary"
+          cx="54"
+          cy="32"
+          r="18"
+          stroke-width="4"
+        ></circle>
+        <path
+          class="slds-illustration__stroke-primary"
+          d="M67 45 l16 16"
+          fill="none"
+          stroke-width="6"
+          stroke-linecap="round"
+        ></path>
+      </template>
+      <template lwc:else>
+        <rect
+          class="slds-illustration__fill-secondary slds-illustration__stroke-primary"
+          x="30"
+          y="18"
+          width="60"
+          height="44"
+          rx="6"
+          stroke-width="3"
+        ></rect>
+        <path
+          class="slds-illustration__stroke-primary"
+          d="M30 34 h18 l4 8 h16 l4 -8 h18"
+          fill="none"
+          stroke-width="3"
+          stroke-linejoin="round"
+        ></path>
+        <path
+          class="slds-illustration__stroke-secondary"
+          d="M44 10 l4 6 M60 6 v8 M76 10 l-4 6"
+          fill="none"
+          stroke-width="3"
+          stroke-linecap="round"
+        ></path>
+      </template>
+    </svg>
+    <div class="c360-empty__text">
+      <p class="slds-illustration__header c360-empty__title">{heading}</p>
+      <template lwc:if={body}>
+        <p class="slds-text-body_small slds-text-color_weak">{body}</p>
+      </template>
+      <template lwc:if={actionLabel}>
+        <lightning-button
+          class="c360-empty__action"
+          label={actionLabel}
+          icon-name={actionIcon}
+          onclick={handleAction}
+        ></lightning-button>
+      </template>
+    </div>
+  </div>
+</template>

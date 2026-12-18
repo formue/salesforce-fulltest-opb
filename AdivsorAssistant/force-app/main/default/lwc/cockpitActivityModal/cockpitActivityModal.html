@@ -1,0 +1,154 @@
+<template>
+  <lightning-modal-header label={heading}>
+    <template lwc:if={subheading}>
+      <p class="slds-text-body_small slds-text-color_weak">{subheading}</p>
+    </template>
+  </lightning-modal-header>
+
+  <lightning-modal-body>
+    <div class={bodyClass}>
+      <!-- Holds the dialog's height while the form loads, so nothing jumps in. -->
+      <template lwc:if={isLoading}>
+        <div class="c360-am__placeholder" aria-busy="true">
+          <lightning-spinner
+            alternative-text={labels.loading}
+            size="small"
+          ></lightning-spinner>
+        </div>
+      </template>
+
+      <!-- Logging: the contact type first, as one standard button group. Call and Email
+           keep the task form; Meeting swaps it for an event. -->
+      <template lwc:if={isLog}>
+        <div class="c360-am__kind">
+          <lightning-radio-group
+            name="c360-log-kind"
+            label={labels.kindLegend}
+            type="button"
+            options={kindOptions}
+            value={logKind}
+            disabled={saving}
+            onchange={handleKindChange}
+          ></lightning-radio-group>
+          <p class="slds-text-body_small slds-text-color_weak c360-am__help">
+            {labels.logHelp}
+          </p>
+        </div>
+      </template>
+
+      <!-- Labels always above their fields (comfy), so both columns line up whatever the
+           user's display density or the dialog's width. Keyed by object, so switching a
+           log between Task and Event mounts a fresh form. -->
+      <template for:each={formKeys} for:item="formKey">
+        <lightning-record-edit-form
+          key={formKey}
+          class="c360-am__form"
+          object-api-name={formObject}
+          record-id={recordId}
+          density="comfy"
+          onload={handleLoad}
+          onsubmit={handleSubmit}
+          onsuccess={handleSuccess}
+          onerror={handleError}
+        >
+          <lightning-messages></lightning-messages>
+
+          <template for:each={sections} for:item="sec">
+            <section
+              key={sec.key}
+              class="slds-section slds-is-open c360-am__section"
+            >
+              <h3 class="slds-section__title slds-theme_shade c360-am__title">
+                <span
+                  class="slds-truncate slds-p-horizontal_small"
+                  title={sec.title}
+                  >{sec.title}</span
+                >
+              </h3>
+              <div class="slds-section__content c360-am__content">
+                <!-- One tap to link it to a member or company; Name / Related To still work. -->
+                <template lwc:if={sec.showLinks}>
+                  <c-cockpit-link-picker
+                    class="c360-am__links"
+                    label={labels.linkedTo}
+                    options={choices}
+                    value={linkValue}
+                    invalid={linkInvalid}
+                    disabled={saving}
+                    onchange={handleLinkPick}
+                  ></c-cockpit-link-picker>
+                  <template lwc:if={linkHint}>
+                    <p
+                      class="slds-text-body_small slds-text-color_weak c360-am__hint"
+                    >
+                      {linkHint}
+                    </p>
+                  </template>
+                  <template lwc:if={linkError}>
+                    <p
+                      class="slds-text-color_error c360-am__error"
+                      role="alert"
+                    >
+                      {linkError}
+                    </p>
+                  </template>
+                </template>
+
+                <template for:each={sec.rows} for:item="row">
+                  <div
+                    key={row.key}
+                    class="slds-grid slds-wrap slds-gutters_small"
+                  >
+                    <template lwc:if={isEdit}>
+                      <template for:each={row.cells} for:item="f">
+                        <div key={f.key} class={f.cssClass}>
+                          <lightning-input-field
+                            field-name={f.name}
+                            required={f.required}
+                            onchange={handleFieldChange}
+                          ></lightning-input-field>
+                        </div>
+                      </template>
+                    </template>
+                    <template lwc:else>
+                      <template for:each={row.cells} for:item="f">
+                        <div key={f.key} class={f.cssClass}>
+                          <lightning-input-field
+                            field-name={f.name}
+                            value={f.value}
+                            required={f.required}
+                            onchange={handleFieldChange}
+                          ></lightning-input-field>
+                        </div>
+                      </template>
+                    </template>
+                  </div>
+                </template>
+              </div>
+            </section>
+          </template>
+
+          <!-- The footer is outside the form; Save presses this so validation runs as usual. -->
+          <button type="submit" class="slds-hide c360-am__submit" tabindex="-1">
+            {labels.save}
+          </button>
+        </lightning-record-edit-form>
+      </template>
+    </div>
+  </lightning-modal-body>
+
+  <lightning-modal-footer>
+    <lightning-button
+      label={labels.cancel}
+      disabled={saving}
+      onclick={handleCancel}
+    ></lightning-button>
+    <lightning-button
+      class="slds-m-left_x-small"
+      variant="brand"
+      label={labels.save}
+      disabled={saveDisabled}
+      onclick={handleSave}
+    ></lightning-button>
+  </lightning-modal-footer>
+</template>

@@ -4,7 +4,7 @@
     <isExposed>true</isExposed>
     <masterLabel>Advisor 360 Cockpit</masterLabel>
     <description
-  >The advisor's weekly worklist, follow-up list, Household 360 workspace and lifecycle board over their book, with contact-recency KPIs.</description>
+  >The advisor's week, book overview, Household 360 and pipeline in one view, opened from a button as a full-screen modal or shown on the page.</description>
     <!-- AppPage and HomePage only. The component scopes households by the running
          user (owner or account team), not by a hosting record, so a RecordPage target
          would render the same book on every record and mislead. -->
@@ -12,4 +12,16 @@
         <target>lightning__AppPage</target>
         <target>lightning__HomePage</target>
     </targets>
+    <targetConfigs>
+        <targetConfig targets="lightning__AppPage,lightning__HomePage">
+            <property
+        name="displayMode"
+        type="String"
+        label="Display"
+        datasource="Modal,Standard"
+        default="Modal"
+        description="Modal: a button on the page opens the cockpit in a full-screen dialog. Standard: the cockpit fills this component's place on the page."
+      />
+        </targetConfig>
+    </targetConfigs>
 </LightningComponentBundle>

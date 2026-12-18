@@ -9,11 +9,14 @@ const LABELS = {
   newTab: "Open in new tab",
   here: "Open here",
   cancel: "Cancel",
-  close: "Close"
+  close: "Close",
+  remember: "Remember my choice",
+  rememberHelp: "You can change it later under Settings in the control bar."
 };
 
 /**
- * Confirms before navigation takes the advisor out of the cockpit.
+ * Confirms before navigation takes the advisor out of the cockpit — once. "Remember my
+ * choice" (checked by default) stores the answer, and the container stops asking.
  *
  * Deliberately not a LightningModal: this is a small, always-asked confirmation, and an
  * inline dialog keeps it fully testable and keeps focus handling in one place.
@@ -21,7 +24,10 @@ const LABELS = {
 export default class CockpitNavConfirm extends LightningElement {
   /** The thing being opened, named so the prompt is about a record, not an abstraction. */
   @api recordLabel;
+  /** Whether the "Open in new tab / Open here" dialog is showing. */
   @api open = false;
+  /** Checked by default: most advisors want to answer this once. */
+  remember = true;
 
   get labels() {
     return LABELS;
@@ -46,7 +52,15 @@ export default class CockpitNavConfirm extends LightningElement {
   }
 
   emit(choice) {
-    this.dispatchEvent(new CustomEvent("choose", { detail: { choice } }));
+    this.dispatchEvent(
+      new CustomEvent("choose", {
+        detail: { choice, remember: choice !== "cancel" && this.remember }
+      })
+    );
+  }
+
+  handleRemember(event) {
+    this.remember = event.target.checked;
   }
 
   handleNewTab() {

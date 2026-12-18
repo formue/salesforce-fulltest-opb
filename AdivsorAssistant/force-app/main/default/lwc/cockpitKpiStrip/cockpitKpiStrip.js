@@ -1,97 +1,129 @@
 import { LightningElement, api } from "lwc";
-import { fmtMoney } from "c/cockpitFormat";
+import { DASH, fmtMoney, toneClass } from "c/cockpitFormat";
 
-// All user-facing text in named constants so slice 7 can lift it into Custom Labels
-// mechanically — the repo has no labels/ directory yet. Help text is in advisor language,
-// not field API names (it used to read "Sum of FF_AllAssetsTotalHH__c").
+// All user-facing text in named constants so it can be lifted into Custom Labels
+// mechanically. Help text is in advisor language, not field API names.
 const LABELS = {
+  legend: "Key figures for the book on screen",
   bookValue: "Book value",
   pipeline: "Open pipeline",
   overdueTasks: "Tasks overdue",
-  pastClose: "Mandates past close",
-  thisQuarter: "Contacted this quarter",
-  households: "Households",
+  pastClose: "Opportunities past close",
+  thisQuarter: "Contacted (3 months)",
   bookValueHelp: "Total assets across the households in scope",
-  pipelineHelp: "Total value of your open opportunities",
-  overdueTasksHelp: "Open tasks whose due date has passed",
-  pastCloseHelp: "Open opportunities past their close date",
-  thisQuarterHelp: "Households you have logged contact with in the last 90 days"
+  pipelineHelp: "Total value of the open opportunities in scope",
+  overdueTasksHelp: "Open tasks assigned to you whose due date has passed",
+  pastCloseHelp: "Open opportunities in scope past their close date",
+  thisQuarterHelp:
+    "Households with a call, event or email in the last 90 days, on the household or any member. Plain tasks do not count. The line below splits it by type; a household with both a call and an event counts under each.",
+  split: "Calls {0} · Events {1} · Emails {2}",
+  splitLabel: "{0} called, {1} met, {2} emailed",
+  about: "About these figures",
+  hideAbout: "Hide what these figures mean"
 };
 
+const fill = (template, ...values) =>
+  values.reduce((t, v, i) => t.replace(`{${i}}`, String(v ?? 0)), template);
+
 /**
- * KPI cards. Read-only: filtering lives in one place now, the list's own bar.
+ * The book's five key figures, the same on every tab.
  *
- * Every figure here varies. The strip used to lead with "Overdue contacts", which reads
- * 249 of 250 in this org — a number that never moves is decoration, not information.
- * "Contacted this quarter" is shown as a fraction for the same reason: 1 on its own
- * looks like an achievement, 1 / 242 does not.
+ * There used to be two modes — five large cards on Follow up and the Board, one quiet
+ * line of three on This week and Household 360 — so the top of the page changed every
+ * time the advisor switched tabs. Now there is one band, in the page header.
+ *
+ * Read-only: filtering lives in one place, the list's own controls. Every figure varies;
+ * "Contacted this quarter" is a fraction because "1" alone reads like a win.
  */
 export default class CockpitKpiStrip extends LightningElement {
+  /** The book figures from `getKpis`. */
   @api kpis;
+  /** True while the figures load; the tiles show "—" and keep their size. */
   @api loading = false;
-  /** One quiet line instead of five cards, where a headline already does that job. */
-  @api compact = false;
+  aboutOpen = false;
+
+  get aboutText() {
+    return this.aboutOpen ? LABELS.hideAbout : LABELS.about;
+  }
+
+  get aboutExpanded() {
+    return this.aboutOpen ? "true" : "false";
+  }
+
+  toggleAbout() {
+    this.aboutOpen = !this.aboutOpen;
+  }
 
   get labels() {
     return LABELS;
   }
 
-  get stripClass() {
-    return this.compact ? "c360-kpis c360-kpis_compact" : "c360-kpis";
-  }
-
-  /** The compact line carries only the figures a headline does not already state. */
-  get compactCards() {
-    return this.cards.filter((c) =>
-      ["bookValue", "pipeline", "overdueTasks"].includes(c.key)
-    );
-  }
-
-  get shownCards() {
-    return this.compact ? this.compactCards : this.cards;
+  /** Placeholders until the first figures arrive; a refresh dims instead (container). */
+  get busy() {
+    return this.loading && !this.kpis ? "true" : "false";
   }
 
   get cards() {
-    const k = this.kpis || {};
-    const households = k.householdCount ?? 0;
-    const recent = k.contactedThisQuarter ?? 0;
+    const k = this.kpis;
+    const show = (fn) => (k ? fn(k) : DASH);
     return [
       {
         key: "bookValue",
         label: LABELS.bookValue,
-        value: fmtMoney(k.bookValue || 0),
-        accent: "c360-kpi_blue",
+        value: show((v) => fmtMoney(v.bookValue || 0)),
+        // Each bar takes the colour of the record type it counts, as in every tab.
+        type: "household",
         help: LABELS.bookValueHelp
       },
       {
         key: "pipeline",
         label: LABELS.pipeline,
-        value: fmtMoney(k.openPipeline || 0),
-        accent: "c360-kpi_green",
+        value: show((v) => fmtMoney(v.openPipeline || 0)),
+        type: "mandate",
         help: LABELS.pipelineHelp
       },
       {
         key: "overdueTasks",
         label: LABELS.overdueTasks,
-        value: String(k.overdueTasks ?? 0),
-        accent: "c360-kpi_amber",
+        value: show((v) => String(v.overdueTasks ?? 0)),
+        type: "task",
         help: LABELS.overdueTasksHelp
       },
       {
         key: "pastClose",
         label: LABELS.pastClose,
-        value: String(k.mandatesPastClose ?? 0),
-        accent: "c360-kpi_red",
+        value: show((v) => String(v.mandatesPastClose ?? 0)),
+        type: "mandate",
         help: LABELS.pastCloseHelp
       },
       {
         key: "thisQuarter",
-        // Shown as a fraction on purpose: "1" alone reads like a win.
         label: LABELS.thisQuarter,
-        value: `${recent} / ${households}`,
-        accent: "c360-kpi_teal",
-        help: LABELS.thisQuarterHelp
+        value: show(
+          (v) => `${v.contactedThisQuarter ?? 0} / ${v.householdCount ?? 0}`
+        ),
+        type: "household",
+        help: LABELS.thisQuarterHelp,
+        // How the contact was made: the total alone hides a book that is only emailed.
+        detail:
+          k && typeof k.calledThisQuarter === "number"
+            ? fill(
+                LABELS.split,
+                k.calledThisQuarter,
+                k.metThisQuarter,
+                k.emailedThisQuarter
+              )
+            : "",
+        detailLabel:
+          k && typeof k.calledThisQuarter === "number"
+            ? fill(
+                LABELS.splitLabel,
+                k.calledThisQuarter,
+                k.metThisQuarter,
+                k.emailedThisQuarter
+              )
+            : ""
       }
-    ].map((c) => ({ ...c, cssClass: `c360-kpi ${c.accent}` }));
+    ].map((c) => ({ ...c, cssClass: `c360-kpi ${toneClass(c.type)}` }));
   }
 }

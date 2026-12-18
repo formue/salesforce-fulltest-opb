@@ -3,7 +3,9 @@ import { LightningElement, api } from "lwc";
 const ICON = {
   household: "utility:groups",
   person: "utility:user",
-  company: "utility:company"
+  company: "utility:company",
+  lead: "utility:lead",
+  opportunity: "utility:opportunity"
 };
 
 let uid = 0;
@@ -17,10 +19,15 @@ export default class CockpitLinkPicker extends LightningElement {
   // Lets a dialog focus the picker itself and land on its first radio.
   static delegatesFocus = true;
 
+  /** The group label, read by screen readers. */
   @api label = "Linked to";
+  /** The choices: [{ value, label, kind, detail }], kind picking the icon. */
   @api options = [];
+  /** The chosen record Id. */
   @api value;
+  /** Locks the choice, e.g. while the dialog saves. */
   @api disabled = false;
+  /** Marks the group as missing a required choice. */
   @api invalid = false;
 
   // One radio-group name per instance, so two dialogs never share a group.

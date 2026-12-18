@@ -1,0 +1,47 @@
+/* Owner vs team is a neutral badge on purpose: colour now means record type in every tab
+   (blue Household, purple Lead…), so a blue "Owner" would read as a household. The two
+   differ by icon, words and border style instead — never by colour alone. */
+:host {
+  display: inline-flex;
+  min-width: 0;
+}
+
+.c360-rel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--slds-g-spacing-1, 0.25rem);
+  max-width: 14rem;
+  margin: 0;
+  border: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-1, #c9c9c9);
+  background: var(--slds-g-color-surface-container-1, #fff);
+  color: var(--slds-g-color-on-surface-2, #444);
+  --slds-c-icon-color-foreground-default: var(
+    --slds-g-color-on-surface-2,
+    #444
+  );
+}
+
+.c360-rel_team {
+  border-style: dashed;
+  background: var(--slds-g-color-surface-container-2, #f3f3f3);
+  color: var(--slds-g-color-on-surface-3, #181818);
+  --slds-c-icon-color-foreground-default: var(
+    --slds-g-color-on-surface-3,
+    #181818
+  );
+}
+
+/* Owner is the common case in a list, so it is drawn quieter than a team badge. */
+.c360-rel_compact.c360-rel_owner {
+  border-color: var(--slds-g-color-border-2, #e5e5e5);
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
+}
+
+.c360-rel_compact {
+  max-width: 12rem;
+}
+
+.c360-rel__icon {
+  flex: 0 0 auto;
+}

@@ -48,7 +48,7 @@ const detail = (over = {}) => ({
       value: 102016000,
       help: "FF rollup"
     },
-    { label: "Open mandates", kind: "number", value: 2, help: null },
+    { label: "Open opportunities", kind: "number", value: 2, help: null },
     {
       label: "Days since contact",
       kind: "number",
@@ -87,7 +87,7 @@ describe("c-cockpit-record-detail", () => {
     await flush();
     const btn = Array.from(
       el.shadowRoot.querySelectorAll("lightning-button")
-    ).find((b) => b.label === "Open in Household 360");
+    ).find((b) => b.label === "Open household");
     expect(btn).toBeDefined();
     btn.click();
     expect(open.mock.calls[0][0].detail).toEqual({ id: "001a" });
@@ -96,7 +96,7 @@ describe("c-cockpit-record-detail", () => {
     await flush();
     expect(
       Array.from(el.shadowRoot.querySelectorAll("lightning-button")).some(
-        (b) => b.label === "Open in Household 360"
+        (b) => b.label === "Open household"
       )
     ).toBe(false);
   });
@@ -104,7 +104,7 @@ describe("c-cockpit-record-detail", () => {
   it("shows a spinner and no header while loading", async () => {
     const el = mount({ loading: true });
     await flush();
-    expect(q(el, "lightning-spinner")).not.toBeNull();
+    expect(q(el, "c-cockpit-skeleton")).not.toBeNull();
     expect(q(el, ".c360-detail__name")).toBeNull();
   });
 
@@ -175,6 +175,23 @@ describe("c-cockpit-record-detail", () => {
     expect(el.shadowRoot.textContent).toContain("Customer");
   });
 
+  it("takes the selected record's type colour and names it by its icon alone", async () => {
+    const el = mount({ detail: detail({ recordType: "mandate" }) });
+    await flush();
+    expect(q(el, ".c360-detail").className).toContain("c360-tone_mandate");
+    // The header icon names the type, so no badge repeats it.
+    expect(q(el, ".c360-detail__icon").alternativeText).toBe("Opportunity");
+    expect(q(el, "c-cockpit-type-badge")).toBeNull();
+    // A single record's header says whose relation it is.
+    el.relationPrefix = "Annika";
+    await flush();
+    expect(q(el, "c-cockpit-relation-badge").prefix).toBe("Annika");
+
+    el.detail = detail({ recordType: "person" });
+    await flush();
+    expect(q(el, ".c360-detail").className).toContain("c360-tone_person");
+  });
+
   it("formats money and numbers client-side from the raw values", async () => {
     const el = mount({ detail: detail() });
     await flush();
@@ -220,7 +237,7 @@ describe("c-cockpit-record-detail", () => {
         sections: [
           section(),
           section({
-            title: "Open mandates",
+            title: "Open opportunities",
             key: "mandates",
             rows: [],
             total: 0
@@ -231,14 +248,14 @@ describe("c-cockpit-record-detail", () => {
     await flush();
     expect(el.shadowRoot.querySelectorAll(".c360-panel")).toHaveLength(1);
     expect(el.shadowRoot.textContent).toContain(
-      "Nothing recorded: open mandates"
+      "Nothing recorded: open opportunities"
     );
   });
 
   it("carries the reason it came up, so the context survives the click", async () => {
     const el = mount({
       detail: detail(),
-      reason: "Biggest money at risk — 234 d past close"
+      reason: "Opportunities — 234 d past close"
     });
     await flush();
     expect(el.shadowRoot.querySelector(".c360-reason").textContent).toContain(
@@ -251,7 +268,7 @@ describe("c-cockpit-record-detail", () => {
     await flush();
     const line = el.shadowRoot.querySelector(".c360-summary").textContent;
     expect(line).toContain("Last contact");
-    expect(line).toContain("no open mandates");
+    expect(line).toContain("no open opportunities");
   });
 
   it("shows a section footnote when one is supplied", async () => {
@@ -318,10 +335,24 @@ describe("c-cockpit-record-detail", () => {
     expect(chip.classList).toContain("c360-chip_never");
   });
 
-  it("hides the decorative avatar from assistive technology", async () => {
+  it("shows the record's standard object icon, named for assistive technology", async () => {
     const el = mount({ detail: detail() });
     await flush();
-    expect(q(el, ".c360-avatar").getAttribute("aria-hidden")).toBe("true");
+    const icon = q(el, ".c360-detail__icon");
+    expect(icon.iconName).toBe("standard:household");
+    expect(icon.alternativeText).toBe("Household");
+  });
+
+  it("shows owner or team beside the record when My team is on", async () => {
+    const el = mount({
+      detail: detail(),
+      relation: "team",
+      relationLabel: "Team · Advisor"
+    });
+    await flush();
+    const badge = q(el, "c-cockpit-relation-badge");
+    expect(badge.relation).toBe("team");
+    expect(badge.label).toBe("Team · Advisor");
   });
 
   it("renders the error state instead of the record", async () => {

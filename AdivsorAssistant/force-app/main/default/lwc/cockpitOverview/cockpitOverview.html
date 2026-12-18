@@ -1,0 +1,319 @@
+<template>
+  <!-- The same panel as the other tabs: a grey card with a soft-blue header and white
+       cards inside — here one column each for Leads, Households, Accounts and
+       Opportunities. -->
+  <article class="slds-card c360-ovp">
+    <!-- The same header as This week: icon, a headline with the count, one line under it,
+         and on the right what the search matched. -->
+    <div class="slds-card__header slds-grid c360-ovp__head">
+      <header class="slds-media slds-media_center slds-has-flexi-truncate">
+        <div class="slds-media__figure">
+          <lightning-icon
+            alternative-text=""
+            icon-name="standard:dashboard"
+            size="small"
+          ></lightning-icon>
+        </div>
+        <div class="slds-media__body">
+          <h2 class="slds-card__header-title c360-ovp__title">{headline}</h2>
+          <p class="slds-text-body_small c360-ovp__sub">{labels.sub}</p>
+        </div>
+        <template lwc:if={searchText}>
+          <p
+            class="slds-no-flex slds-text-body_small slds-truncate c360-ovp__searching"
+            role="status"
+            title={searchText}
+          >
+            {searchText}
+          </p>
+        </template>
+      </header>
+    </div>
+
+    <!-- As on This week, the column buttons sit on the grey under the header, with the
+         filters beside them. The filters' captions are hidden on screen but still read
+         aloud; each option names what it filters. Account filters narrow the Accounts
+         and Households columns; sort applies to all of them. -->
+    <div class="c360-ovp__filters">
+      <!-- Which columns show: toggles, all on by default. One greys out when it has no
+             records right now; the last one showing cannot be switched off. -->
+      <div
+        class="slds-button-group c360-ovp__cols"
+        role="group"
+        aria-label={labels.columnsLegend}
+      >
+        <template for:each={columnButtons} for:item="btn">
+          <button
+            key={btn.key}
+            type="button"
+            class={btn.cssClass}
+            aria-pressed={btn.pressed}
+            disabled={btn.disabled}
+            title={btn.title}
+            data-key={btn.key}
+            onclick={handleColumnToggle}
+          >
+            <lightning-icon
+              class="c360-ovp__colicon"
+              icon-name={btn.icon}
+              size="xx-small"
+              alternative-text=""
+            ></lightning-icon>
+            <span>{btn.label}</span>
+          </button>
+        </template>
+      </div>
+      <lightning-combobox
+        class="c360-ovp__filter"
+        label={labels.segment}
+        variant="label-hidden"
+        value={segment}
+        options={segmentOptions}
+        onchange={handleSegment}
+      ></lightning-combobox>
+      <lightning-combobox
+        class="c360-ovp__filter"
+        label={labels.recency}
+        variant="label-hidden"
+        value={recency}
+        options={recencyOptions}
+        onchange={handleRecency}
+      ></lightning-combobox>
+      <lightning-combobox
+        class="c360-ovp__filter"
+        label={labels.review}
+        variant="label-hidden"
+        value={review}
+        options={reviewOptions}
+        onchange={handleReview}
+      ></lightning-combobox>
+      <lightning-combobox
+        class="c360-ovp__filter"
+        label={labels.sort}
+        variant="label-hidden"
+        dropdown-alignment="right"
+        value={sortBy}
+        options={sortOptions}
+        onchange={handleSort}
+      ></lightning-combobox>
+    </div>
+
+    <template lwc:if={showLoading}>
+      <div
+        class="c360-ovp__loading"
+        aria-busy="true"
+        aria-label={labels.loading}
+      >
+        <c-cockpit-skeleton rows="6"></c-cockpit-skeleton>
+      </div>
+    </template>
+
+    <template lwc:elseif={error}>
+      <p class="c360-ov-empty slds-text-color_error" role="alert">{error}</p>
+    </template>
+
+    <template lwc:else>
+      <div class={layoutClass}>
+        <!-- A record is open: its column on the left third, the record on the right two
+             thirds, and one clear way back across the top. -->
+        <template lwc:if={isFocused}>
+          <div class="c360-ov__back">
+            <lightning-button
+              label={labels.back}
+              icon-name="utility:back"
+              onclick={handleBack}
+            ></lightning-button>
+            <span class="slds-text-body_small c360-ov__crumb"
+              >{labels.title} · {focusedTitle}</span
+            >
+          </div>
+        </template>
+
+        <template lwc:if={allEmpty}>
+          <c-cockpit-empty-state
+            class="c360-ov-empty c360-ov__allempty"
+            illustration={allEmptyIllustration}
+            heading={allEmptyText}
+          ></c-cockpit-empty-state>
+        </template>
+
+        <template for:each={columns} for:item="col">
+          <section
+            key={col.key}
+            class={col.cssClass}
+            style={col.columnStyle}
+            aria-labelledby={col.headingId}
+          >
+            <header
+              class="slds-media slds-media_center c360-tone-head c360-ov-col__head"
+            >
+              <!-- Same shape as This week's column headers: title, one line under it,
+                   count on the right. The type's colour is on the edge and the tint. -->
+              <div class="slds-media__body">
+                <h3
+                  id={col.headingId}
+                  class="slds-card__header-title slds-truncate c360-ov-col__title"
+                  title={col.title}
+                >
+                  {col.title}
+                </h3>
+                <p
+                  class="slds-text-body_small slds-truncate c360-ov-col__sub"
+                  title={col.subtitle}
+                >
+                  {col.subtitle}
+                </p>
+              </div>
+              <span class="slds-badge slds-badge_inverse slds-no-flex"
+                >{col.count}</span
+              >
+            </header>
+
+            <template lwc:if={col.loading}>
+              <div
+                class="c360-ov-col__loading"
+                aria-busy="true"
+                aria-label={labels.loading}
+              >
+                <c-cockpit-skeleton rows="5"></c-cockpit-skeleton>
+              </div>
+            </template>
+            <template lwc:elseif={col.error}>
+              <p class="c360-ov-empty slds-text-color_error" role="alert">
+                {col.error}
+              </p>
+            </template>
+            <template lwc:elseif={col.hasRows}>
+              <ul class="c360-ov-col__list" aria-labelledby={col.headingId}>
+                <template for:each={col.rows} for:item="row">
+                  <li key={row.key} class={row.rowClass}>
+                    <!-- A real link: a modified click opens a tab, a plain click opens
+                         the record here. -->
+                    <a
+                      href={row.url}
+                      class="c360-ov-row__select"
+                      data-id={row.id}
+                      data-type={row.recordType}
+                      data-reason={row.reason}
+                      aria-current={row.ariaCurrent}
+                      onclick={handleSelect}
+                    >
+                      <span class="slds-media c360-ov-row__media">
+                        <span class="slds-media__figure">
+                          <lightning-icon
+                            alternative-text={row.kind.label}
+                            icon-name={row.kind.icon}
+                            size="small"
+                          ></lightning-icon>
+                        </span>
+                        <span class="slds-media__body c360-ov-row__body">
+                          <span
+                            class="slds-grid slds-grid_align-spread c360-ov-row__top"
+                          >
+                            <span
+                              class="slds-truncate c360-ov-row__name"
+                              title={row.name}
+                              >{row.name}</span
+                            >
+                            <template lwc:if={row.hasValue}>
+                              <span class="slds-no-flex c360-ov-row__value"
+                                >{row.valueText}</span
+                              >
+                            </template>
+                          </span>
+                          <span
+                            class="slds-grid slds-wrap slds-grid_vertical-align-center c360-ov-row__meta"
+                          >
+                            <template lwc:if={row.stage}>
+                              <span
+                                class="slds-badge slds-badge_lightest c360-ov-stage"
+                                title={row.stage.name}
+                                >{row.stage.name}</span
+                              >
+                            </template>
+                            <template lwc:if={row.statusText}>
+                              <span class={row.statusClass}>
+                                <lightning-icon
+                                  alternative-text=""
+                                  class="c360-ov-status__icon"
+                                  icon-name={row.health.icon}
+                                  variant={row.health.variant}
+                                  size="xx-small"
+                                ></lightning-icon>
+                                {row.statusText}
+                              </span>
+                            </template>
+                            <c-cockpit-relation-badge
+                              relation={row.relation}
+                              label={row.relationLabel}
+                              compact
+                            ></c-cockpit-relation-badge>
+                            <template lwc:if={row.review}>
+                              <span
+                                class={row.review.cssClass}
+                                title={row.review.title}
+                              >
+                                <lightning-icon
+                                  alternative-text=""
+                                  class="c360-ov-status__icon"
+                                  icon-name="utility:date_input"
+                                  variant={row.review.iconVariant}
+                                  size="xx-small"
+                                ></lightning-icon>
+                                {row.review.short}
+                              </span>
+                            </template>
+                          </span>
+                          <template lwc:if={row.subText}>
+                            <span
+                              class="slds-truncate slds-text-body_small c360-ov-row__sub"
+                              >{row.subText}</span
+                            >
+                          </template>
+                        </span>
+                      </span>
+                    </a>
+                    <c-cockpit-row-actions
+                      class="c360-hoveract"
+                      record-id={row.id}
+                      record-type={row.recordType}
+                      label={row.name}
+                    ></c-cockpit-row-actions>
+                  </li>
+                </template>
+              </ul>
+              <template lwc:if={col.hasMore}>
+                <div class="c360-ov-col__more">
+                  <lightning-button
+                    variant="base"
+                    label={col.moreLabel}
+                    data-key={col.key}
+                    onclick={handleMore}
+                  ></lightning-button>
+                </div>
+              </template>
+            </template>
+            <template lwc:elseif={col.isEmpty}>
+              <c-cockpit-empty-state
+                class="c360-ov-empty"
+                illustration={col.emptyIllustration}
+                heading={col.emptyText}
+              ></c-cockpit-empty-state>
+            </template>
+            <template lwc:if={col.cappedText}>
+              <p class="slds-text-body_small c360-ov-col__cap">
+                {col.cappedText}
+              </p>
+            </template>
+          </section>
+        </template>
+
+        <template lwc:if={isFocused}>
+          <div class="c360-ov__detail">
+            <slot name="detail"></slot>
+          </div>
+        </template>
+      </div>
+    </template>
+  </article>
+</template>

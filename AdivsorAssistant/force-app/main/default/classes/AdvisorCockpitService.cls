@@ -4,10 +4,13 @@
  * Scope
  * -----
  *   Mine     — records the viewing advisor owns.
- *   My team  — plus households reachable through an account team row on the household
- *              itself or on any of its members. Only 8.7% of households in this org
- *              carry an AccountTeamMember row of their own, while 13,244 person accounts
- *              do, so the member hop is what makes team scope mean anything.
+ *   My team  — plus households, people, companies and opportunities the advisor is on
+ *              the team of (AccountTeamMember / OpportunityTeamMember). A household is
+ *              also reached through a team row on any of its members: only 8.7% of
+ *              households carry a team row of their own, while 17,471 person accounts
+ *              do. `teamonly` is My team filtered to the team records alone.
+ *              Resolved in AdvisorCockpitScope, which also tags each record as owned or
+ *              team (with the role), so the UI can show and filter on it.
  *
  * Viewing another advisor's book ("view as")
  * ------------------------------------------
@@ -16,7 +19,9 @@
  * "that advisor's book, as much of it as I am allowed to see". A viewer can never see a
  * record through this that they could not already open directly. The control is gated on
  * the `Advisor_Cockpit_View_Any_Advisor` custom permission so it does not appear for
- * ordinary advisors, and the gate is enforced here, not only in the UI.
+ * ordinary advisors, and limited to the caller's department — users whose role sits
+ * below the caller's role (AdvisorCockpitDepartment). Both checks are enforced here, not
+ * only in the UI.
  *
  * Contact recency
  * ---------------
@@ -28,7 +33,8 @@
  *   2. 44% of Tasks and 46% of Events in this org are archived and invisible to ordinary
  *      SOQL. The ActivityHistories child relationship still returns them, so it is the
  *      only read that sees households last contacted over a year ago — exactly the
- *      population the watchlist exists to surface.
+ *      population the cockpit exists to surface. Every such read goes through
+ *      AdvisorCockpitActivity.
  *   3. Activity is logged against members, not households: 3.7% of households carry any
  *      history directly, against 34% of person accounts. So recency is read over the
  *      household AND its members, and the latest date wins.
@@ -57,13 +63,13 @@ public with sharing class AdvisorCockpitService {
   private static final Integer OVERDUE_DAYS = 60;
   @TestVisible
   private static final Integer CRITICAL_DAYS = 90;
-  @TestVisible
-  private static final Integer WATCHLIST_SIZE = 10;
 
   /** Parents per ActivityHistories query; the relationship parent-row ceiling binds. */
   private static final Integer PARENT_CHUNK = 500;
-  /** Rows loaded per board column. Search then filters client-side over these. */
-  private static final Integer COLUMN_LIMIT = 200;
+  /** How far ahead This week looks for annual reviews (REVIEW_SOON_DAYS in cockpitFormat). */
+  private static final Integer REVIEW_HORIZON_DAYS = 45;
+  /** Ceiling on deals tallied into the pipeline's stage totals; far above any book. */
+  private static final Integer PIPELINE_TALLY_LIMIT = 10000;
   /** Rows in a detail panel's activity timeline. */
   private static final Integer ACTIVITY_LIMIT = 10;
   /** Rows per page when a panel is opened up. */
@@ -72,6 +78,8 @@ public with sharing class AdvisorCockpitService {
   private static final Integer HH360_ROWS = 25;
   /** Entries in the Household 360 timeline, after merging every source. */
   private static final Integer HH360_TIMELINE = 15;
+  /** Open opportunities on the Pipeline tab; the largest book holds 2,015. */
+  private static final Integer PIPELINE_LIMIT = 500;
   /** Upcoming meetings shown; the org holds very few future Events at all. */
   private static final Integer HH360_EVENTS = 5;
 
@@ -79,8 +87,10 @@ public with sharing class AdvisorCockpitService {
   private static final String BUSINESS_RT = 'IndustriesBusiness';
   private static final String VIEW_ANY_PERM = 'Advisor_Cockpit_View_Any_Advisor';
 
-  public static final String SCOPE_MINE = 'mine';
-  public static final String SCOPE_TEAM = 'team';
+  public static final String SCOPE_MINE = AdvisorCockpitScope.SCOPE_MINE;
+  public static final String SCOPE_TEAM = AdvisorCockpitScope.SCOPE_TEAM;
+  /** My team, filtered to the records the advisor is on the team of but does not own. */
+  public static final String SCOPE_TEAM_ONLY = AdvisorCockpitScope.SCOPE_TEAM_ONLY;
 
   /**
    * Recency cohorts.
@@ -93,44 +103,112 @@ public with sharing class AdvisorCockpitService {
    * 400-plus days, 410 against 405 is noise, but 50M against 500k is not.
    */
   public static final String COHORT_NEVER = 'never';
-  public static final String COHORT_OVER_2Y = 'over2y';
-  public static final String COHORT_1_2Y = 'y1to2';
+  public static final String COHORT_OVER_12M = 'over12m';
   public static final String COHORT_6_12M = 'm6to12';
+  public static final String COHORT_3_6M = 'm3to6';
+  /** Contacted inside the last 3 months. */
   public static final String COHORT_RECENT = 'recent';
 
   private static final Map<String, Integer> COHORT_ORDER = new Map<String, Integer>{
     COHORT_NEVER => 0,
-    COHORT_OVER_2Y => 1,
-    COHORT_1_2Y => 2,
-    COHORT_6_12M => 3,
+    COHORT_OVER_12M => 1,
+    COHORT_6_12M => 2,
+    COHORT_3_6M => 3,
     COHORT_RECENT => 4
   };
+  private static final List<String> COHORT_KEYS = new List<String>{
+    COHORT_NEVER,
+    COHORT_OVER_12M,
+    COHORT_6_12M,
+    COHORT_3_6M,
+    COHORT_RECENT
+  };
+
+  /**
+   * Recency filters for customers: "not contacted in N months", never contacted included.
+   * A filter can name a contact type after a pipe — `nc6m|call` is "no call in 6
+   * months" — which keeps getUnifiedList's signature, and so its cached wire, unchanged.
+   */
+  public static final String RECENCY_3M = 'nc3m';
+  public static final String RECENCY_6M = 'nc6m';
+  public static final String RECENCY_12M = 'nc12m';
+  private static final Map<String, Integer> RECENCY_DAYS = new Map<String, Integer>{
+    RECENCY_3M => 90,
+    RECENCY_6M => 180,
+    RECENCY_12M => 365
+  };
+
+  /** What a contact was. A plain task (TaskSubtype `Task`) is work, not contact. */
+  public static final String CONTACT_CALL = 'call';
+  public static final String CONTACT_EMAIL = 'email';
+  public static final String CONTACT_EVENT = 'event';
+  public static final String CONTACT_OTHER = 'other';
+  /** Plain tasks whose Type says they were a call or an email still count as one. */
+  private static final Set<String> CALL_TYPES = new Set<String>{
+    'Customer Call',
+    'Prospect Call',
+    'Follow_Up_Call_After_Pension_Email'
+  };
+  private static final Set<String> EMAIL_TYPES = new Set<String>{ 'Email' };
+  /** What logTouchpoint is asked to log. */
+  private static final String KIND_EMAIL = 'email';
+  private static final String KIND_MEETING = 'meeting';
+  /**
+   * Tasks and Events stay in the ordinary tables for 365 days before they are archived,
+   * so per-type dates are exact inside that window and read from Task and Event directly.
+   * Every recency threshold is at most 12 months, so nothing beyond the window is needed:
+   * a type with no row inside it was simply not used in the last 12 months.
+   */
+  @TestVisible
+  private static final Integer TYPE_WINDOW_DAYS = 365;
+  /** How far ahead the birthday list looks by default: four weeks to prepare. */
+  private static final Integer BIRTHDAY_DAYS = 28;
 
   public static final String TYPE_HOUSEHOLD = 'household';
   public static final String TYPE_PERSON = 'person';
   public static final String TYPE_BUSINESS = 'business';
+  /** Type filter: Person and Business Accounts together. */
+  public static final String TYPE_ACCOUNT = 'account';
   public static final String TYPE_TASK = 'task';
   public static final String TYPE_PROSPECT = 'prospect';
+
+  /** An account's segment, from Account.Type: customer, prospect or anything else. */
+  public static final String SEGMENT_CUSTOMER = 'customer';
+  public static final String SEGMENT_PROSPECT = 'prospect';
+  public static final String SEGMENT_OTHER = 'other';
+  private static final String CUSTOMER_TYPE = 'Customer';
+  private static final Set<String> PROSPECT_TYPES = new Set<String>{
+    'Prospect',
+    'Primary Prospect',
+    'Related Prospect'
+  };
   public static final String TYPE_MANDATE = 'mandate';
 
   // ── View-as ───────────────────────────────────────────────────────────────
 
   /**
    * Whose book to show. Falls back to the caller whenever the requested advisor is blank,
-   * invalid, or the caller lacks the gating permission — it never throws, because a
-   * missing permission should quietly show your own book, not break the page.
+   * invalid, outside the caller's department, or the caller lacks the gating permission.
+   * It never throws, because a refused view-as should quietly show your own book, not
+   * break the page. The department check lives here as well as in getAdvisors, so a
+   * hand-crafted request for another advisor cannot get past the picker's list.
    */
   private static Id effectiveOwnerId(String advisorId) {
+    Id self = UserInfo.getUserId();
     if (String.isBlank(advisorId) || !canViewAnyAdvisor()) {
-      return UserInfo.getUserId();
+      return self;
     }
     try {
       Id requested = (Id) advisorId.trim();
-      return requested.getSobjectType() == User.SObjectType
+      if (requested == self) {
+        return self;
+      }
+      return requested.getSobjectType() == User.SObjectType &&
+        AdvisorCockpitDepartment.isInDepartment(requested)
         ? requested
-        : UserInfo.getUserId();
+        : self;
     } catch (Exception e) {
-      return UserInfo.getUserId();
+      return self;
     }
   }
 
@@ -140,8 +218,10 @@ public with sharing class AdvisorCockpitService {
   }
 
   /**
-   * Advisors the viewer may switch to: every active user who owns at least one household.
-   * Returns an empty list without the permission, so the UI simply has nothing to show.
+   * Advisors the viewer may switch to: active users in the viewer's department (roles
+   * below the viewer's own role) who own at least one household. Returns an empty list
+   * without the permission, or when nobody sits below the viewer, so the UI simply has
+   * nothing to show.
    */
   @AuraEnabled(cacheable=true)
   public static ViewAsOptions getAdvisors() {
@@ -151,14 +231,20 @@ public with sharing class AdvisorCockpitService {
       opts.advisors = new List<Option>();
       opts.currentUserId = UserInfo.getUserId();
       opts.currentUserName = UserInfo.getName();
-      if (!opts.canViewAny) {
+      Set<Id> departmentRoleIds = opts.canViewAny
+        ? AdvisorCockpitDepartment.subordinateRoleIds()
+        : new Set<Id>();
+      if (departmentRoleIds.isEmpty()) {
         return opts;
       }
 
       for (AggregateResult ar : [
         SELECT OwnerId oid, Owner.Name nm, COUNT(Id) n
         FROM Account
-        WHERE RecordType.DeveloperName = :HOUSEHOLD_RT AND Owner.IsActive = TRUE
+        WHERE
+          RecordType.DeveloperName = :HOUSEHOLD_RT
+          AND Owner.IsActive = TRUE
+          AND Owner.UserRoleId IN :departmentRoleIds
         WITH USER_MODE
         GROUP BY OwnerId, Owner.Name
         ORDER BY COUNT(Id) DESC
@@ -173,20 +259,48 @@ public with sharing class AdvisorCockpitService {
       }
       return opts;
     } catch (Exception e) {
-      throw new AuraHandledException(
-        'Failed to load the advisor list: ' + e.getMessage()
-      );
+      throw auraError('Failed to load the advisor list: ' + e.getMessage());
+    }
+  }
+
+  /**
+   * Who is looking and whether View as is open to them, without the advisor list. The
+   * page header and the view-as banner need only this, so it loads with the page; the
+   * list itself (an aggregate over every household in the department) loads when the
+   * picker is reached for. No query: a permission check and the running user's name.
+   */
+  @AuraEnabled(cacheable=true)
+  public static ViewAsOptions getViewerContext() {
+    try {
+      ViewAsOptions opts = new ViewAsOptions();
+      opts.canViewAny = canViewAnyAdvisor();
+      opts.advisors = new List<Option>();
+      opts.currentUserId = UserInfo.getUserId();
+      opts.currentUserName = UserInfo.getName();
+      return opts;
+    } catch (Exception e) {
+      throw auraError('Failed to load the cockpit user: ' + e.getMessage());
     }
   }
 
   // ── KPIs ──────────────────────────────────────────────────────────────────
 
+  /**
+   * The book figures for the page header: book value, open pipeline, tasks overdue,
+   * opportunities past close and contact in the last 3 months by type, plus the owned and
+   * team counts per record type and the tab counts. Read in user mode, for the user's own
+   * book or — with the department permission — an advisor below them.
+   */
   @AuraEnabled(cacheable=true)
   public static Kpis getKpis(String scope, String advisorId) {
     try {
       Id ownerId = effectiveOwnerId(advisorId);
-      Set<Id> hhIds = householdsInScope(scope, ownerId);
+      AdvisorCockpitScope book = AdvisorCockpitScope.of(scope, ownerId);
+      Set<Id> hhIds = book.householdIds();
       Map<Id, LastContact> recency = lastContactByHousehold(hhIds);
+      Id ownedId = book.ownedId;
+      Id excludedOwnerId = book.excludedOwnerId;
+      Set<Id> teamOppIds = book.teamOpportunityIds();
 
       Kpis k = new Kpis();
       k.householdCount = hhIds.size();
@@ -215,15 +329,84 @@ public with sharing class AdvisorCockpitService {
       // Figures that actually move. "Overdue contacts" reads 249 of 250 every day in
       // this org, which is decoration rather than information, so the strip leads with
       // book value, pipeline, dated commitments and the genuinely rare recent contact.
-      Date quarterAgo = Date.today().addDays(-90);
+      // Households contacted in the last 3 months, and how: a household with a call
+      // and an event counts once in the total and once under each type.
       Integer recent = 0;
+      k.calledThisQuarter = 0;
+      k.emailedThisQuarter = 0;
+      k.metThisQuarter = 0;
       for (Id hhId : hhIds) {
         LastContact lc = recency.get(hhId);
-        if (lc != null && lc.activityDate >= quarterAgo) {
+        if (lc == null) {
+          continue;
+        }
+        if (withinQuarter(lc.daysSince(null))) {
           recent++;
+        }
+        if (withinQuarter(lc.daysSince(CONTACT_CALL))) {
+          k.calledThisQuarter++;
+        }
+        if (withinQuarter(lc.daysSince(CONTACT_EMAIL))) {
+          k.emailedThisQuarter++;
+        }
+        if (withinQuarter(lc.daysSince(CONTACT_EVENT))) {
+          k.metThisQuarter++;
         }
       }
       k.contactedThisQuarter = recent;
+
+      // The book by type and relation, for the page header: how many households, Person
+      // and Business Accounts are owned, and how many come from a team.
+      k.householdsOwned = 0;
+      k.householdsTeam = 0;
+      for (Id hhId : hhIds) {
+        AdvisorCockpitScope.Relation rel = book.householdRelation(hhId);
+        if (rel != null && rel.kind == AdvisorCockpitScope.REL_TEAM) {
+          k.householdsTeam++;
+        } else {
+          k.householdsOwned++;
+        }
+      }
+      Set<Id> teamAccountsForCounts = book.teamAccountIds();
+      for (AggregateResult ar : [
+        SELECT IsPersonAccount person, COUNT(Id) n
+        FROM Account
+        WHERE
+          OwnerId = :ownedId
+          AND (IsPersonAccount = TRUE
+          OR RecordType.DeveloperName = :BUSINESS_RT)
+        WITH USER_MODE
+        GROUP BY IsPersonAccount
+      ]) {
+        if ((Boolean) ar.get('person')) {
+          k.personsOwned = (Integer) ar.get('n');
+        } else {
+          k.businessesOwned = (Integer) ar.get('n');
+        }
+      }
+      if (!teamAccountsForCounts.isEmpty()) {
+        for (AggregateResult ar : [
+          SELECT IsPersonAccount person, COUNT(Id) n
+          FROM Account
+          WHERE
+            Id IN :teamAccountsForCounts
+            AND OwnerId != :ownerId
+            AND (IsPersonAccount = TRUE
+            OR RecordType.DeveloperName = :BUSINESS_RT)
+          WITH USER_MODE
+          GROUP BY IsPersonAccount
+        ]) {
+          if ((Boolean) ar.get('person')) {
+            k.personsTeam = (Integer) ar.get('n');
+          } else {
+            k.businessesTeam = (Integer) ar.get('n');
+          }
+        }
+      }
+      k.personsOwned = k.personsOwned == null ? 0 : k.personsOwned;
+      k.businessesOwned = k.businessesOwned == null ? 0 : k.businessesOwned;
+      k.personsTeam = k.personsTeam == null ? 0 : k.personsTeam;
+      k.businessesTeam = k.businessesTeam == null ? 0 : k.businessesTeam;
 
       k.bookValue = 0;
       if (!hhIds.isEmpty()) {
@@ -251,7 +434,12 @@ public with sharing class AdvisorCockpitService {
       k.mandatesPastClose = [
         SELECT COUNT()
         FROM Opportunity
-        WHERE IsClosed = FALSE AND OwnerId = :ownerId AND CloseDate < TODAY
+        WHERE
+          IsClosed = FALSE
+          AND (OwnerId = :ownedId
+          OR Id IN :teamOppIds)
+          AND OwnerId != :excludedOwnerId
+          AND CloseDate < TODAY
         WITH USER_MODE
       ];
 
@@ -261,7 +449,11 @@ public with sharing class AdvisorCockpitService {
       for (AggregateResult ar : [
         SELECT COUNT(Id) n, SUM(Amount) total
         FROM Opportunity
-        WHERE IsClosed = FALSE AND OwnerId = :ownerId
+        WHERE
+          IsClosed = FALSE
+          AND (OwnerId = :ownedId
+          OR Id IN :teamOppIds)
+          AND OwnerId != :excludedOwnerId
         WITH USER_MODE
       ]) {
         k.mandateCount = (Integer) ar.get('n');
@@ -271,117 +463,175 @@ public with sharing class AdvisorCockpitService {
         k.openPipeline = 0;
       }
 
+      // Leads have no team, so in team-only `ownedId` is null and this counts none.
       k.prospectCount = [
         SELECT COUNT()
         FROM Lead
-        WHERE IsConverted = FALSE AND OwnerId = :ownerId
+        WHERE IsConverted = FALSE AND OwnerId = :ownedId
+        WITH USER_MODE
+      ];
+
+      // Person and Business Accounts in scope, so the Overview tab can show its count
+      // without loading the list: accounts + leads + opportunities.
+      Set<Id> teamAccountIds = book.teamAccountIds();
+      k.accountCount = [
+        SELECT COUNT()
+        FROM Account
+        WHERE
+          (OwnerId = :ownedId
+          OR Id IN :teamAccountIds)
+          AND OwnerId != :excludedOwnerId
+          AND (IsPersonAccount = TRUE
+          OR RecordType.DeveloperName = :BUSINESS_RT)
         WITH USER_MODE
       ];
       return k;
     } catch (Exception e) {
-      throw new AuraHandledException(
-        'Failed to load cockpit KPIs: ' + e.getMessage()
-      );
+      throw auraError('Failed to load cockpit KPIs: ' + e.getMessage());
     }
   }
 
-  // ── Watchlist ─────────────────────────────────────────────────────────────
+  // ── Team roles ────────────────────────────────────────────────────────────
 
-  /** Households in scope that have gone longest without contact, worst first. */
+  /**
+   * The team roles the advisor on screen holds, with counts, for the My team Role filter.
+   * View-as follows the same gate as every other read.
+   */
   @AuraEnabled(cacheable=true)
-  public static List<WatchRow> getWatchlist(String scope, String advisorId) {
+  public static List<AdvisorCockpitScope.RoleCount> getTeamRoles(
+    String advisorId
+  ) {
     try {
-      Id ownerId = effectiveOwnerId(advisorId);
-      Set<Id> hhIds = householdsInScope(scope, ownerId);
-      if (hhIds.isEmpty()) {
-        return new List<WatchRow>();
-      }
-      List<WatchRow> rows = householdRows(
-        hhIds,
-        lastContactByHousehold(hhIds),
-        new Map<Id, MandateRollup>()
-      );
-      rows.sort();
-      return rows.size() > WATCHLIST_SIZE ? firstN(rows, WATCHLIST_SIZE) : rows;
+      return AdvisorCockpitScope.rolesFor(effectiveOwnerId(advisorId));
     } catch (Exception e) {
-      throw new AuraHandledException(
-        'Failed to load the watchlist: ' + e.getMessage()
-      );
+      throw auraError('Failed to load the team roles: ' + e.getMessage());
     }
   }
 
-  // ── Board ─────────────────────────────────────────────────────────────────
+  // ── Pipeline ──────────────────────────────────────────────────────────────
 
-  /** Prospects, households and mandates for the lifecycle board, in one round trip. */
+  /**
+   * Open opportunities in scope, one column per stage — the view nothing else gives: where
+   * the deals are, and how much sits in each stage.
+   *
+   * Columns follow the org's stage order (OpportunityStage.SortOrder) and only stages that
+   * hold deals get one. Deals from different sales processes share the board, so a stage
+   * only one process uses still gets its own column. Cards are ordered by amount, so the
+   * biggest deal tops each column. Capped at PIPELINE_LIMIT; the UI says so when it is.
+   */
   @AuraEnabled(cacheable=true)
-  public static BoardData getBoard(String scope, String advisorId) {
+  public static PipelineData getPipeline(String scope, String advisorId) {
     try {
       Id ownerId = effectiveOwnerId(advisorId);
-      BoardData b = new BoardData();
+      AdvisorCockpitScope book = AdvisorCockpitScope.of(scope, ownerId);
+      Id ownedId = book.ownedId;
+      Id excludedOwnerId = book.excludedOwnerId;
+      Set<Id> teamOppIds = book.teamOpportunityIds();
 
-      Set<Id> hhIds = householdsInScope(scope, ownerId);
-      Map<Id, LastContact> recency = lastContactByHousehold(hhIds);
-      Map<Id, MandateRollup> mandates = mandatesByHousehold(hhIds);
-
-      List<WatchRow> households = householdRows(hhIds, recency, mandates);
-      households.sort();
-      b.householdTotal = households.size();
-      b.households = households.size() > COLUMN_LIMIT
-        ? firstN(households, COLUMN_LIMIT)
-        : households;
-
-      b.prospects = prospectRows(ownerId);
-      b.prospectTotal = [
-        SELECT COUNT()
-        FROM Lead
-        WHERE IsConverted = FALSE AND OwnerId = :ownerId
-        WITH USER_MODE
-      ];
-
-      b.mandates = mandateRows(ownerId);
-      b.mandateTotal = [
+      PipelineData p = new PipelineData();
+      p.limitSize = PIPELINE_LIMIT;
+      p.total = [
         SELECT COUNT()
         FROM Opportunity
-        WHERE IsClosed = FALSE AND OwnerId = :ownerId
+        WHERE
+          IsClosed = FALSE
+          AND (OwnerId = :ownedId
+          OR Id IN :teamOppIds)
+          AND OwnerId != :excludedOwnerId
         WITH USER_MODE
       ];
-      b.columnLimit = COLUMN_LIMIT;
-      return b;
+
+      Map<String, PipelineStage> byStage = new Map<String, PipelineStage>();
+      p.shown = 0;
+      p.totalAmount = 0;
+      p.weightedAmount = 0;
+      // Every open deal in scope is tallied, so a stage's count, amount and weighted
+      // amount are true even when only the largest PIPELINE_LIMIT get a card. Probability
+      // cannot be grouped in SOQL and ExpectedRevenue is not available here, so the
+      // weighting is summed in Apex over light rows.
+      for (Opportunity o : [
+        SELECT StageName, Amount, Probability
+        FROM Opportunity
+        WHERE
+          IsClosed = FALSE
+          AND (OwnerId = :ownedId
+          OR Id IN :teamOppIds)
+          AND OwnerId != :excludedOwnerId
+        WITH USER_MODE
+        LIMIT :PIPELINE_TALLY_LIMIT
+      ]) {
+        String key = String.isBlank(o.StageName) ? '' : o.StageName;
+        if (!byStage.containsKey(key)) {
+          byStage.put(key, new PipelineStage(key));
+        }
+        Decimal weighted = byStage.get(key).tally(o.Amount, o.Probability);
+        p.totalAmount += o.Amount == null ? 0 : o.Amount;
+        p.weightedAmount += weighted;
+      }
+      for (Opportunity o : [
+        SELECT
+          Id,
+          Name,
+          StageName,
+          Amount,
+          CloseDate,
+          AccountId,
+          Account.Name,
+          OwnerId,
+          Probability,
+          LastStageChangeInDays
+        FROM Opportunity
+        WHERE
+          IsClosed = FALSE
+          AND (OwnerId = :ownedId
+          OR Id IN :teamOppIds)
+          AND OwnerId != :excludedOwnerId
+        WITH USER_MODE
+        ORDER BY Amount DESC NULLS LAST
+        LIMIT :PIPELINE_LIMIT
+      ]) {
+        MandateRow r = new MandateRow(o);
+        AdvisorCockpitScope.Relation rel = book.opportunityRelation(
+          o.Id,
+          o.OwnerId
+        );
+        r.relation = rel?.kind;
+        r.relationLabel = rel?.label;
+        String key = String.isBlank(o.StageName) ? '' : o.StageName;
+        if (!byStage.containsKey(key)) {
+          byStage.put(key, new PipelineStage(key));
+        }
+        byStage.get(key).add(r);
+        p.shown++;
+      }
+
+      applyStageOrder(byStage);
+      p.stages = byStage.values();
+      p.stages.sort();
+      return p;
     } catch (Exception e) {
-      throw new AuraHandledException(
-        'Failed to load the board: ' + e.getMessage()
-      );
+      throw auraError('Failed to load the pipeline: ' + e.getMessage());
     }
   }
 
-  private static List<ProspectRow> prospectRows(Id ownerId) {
-    List<ProspectRow> rows = new List<ProspectRow>();
-    for (Lead l : [
-      SELECT Id, Name, Company, Status, Rating, CreatedDate, LastActivityDate
-      FROM Lead
-      WHERE IsConverted = FALSE AND OwnerId = :ownerId
-      WITH USER_MODE
-      ORDER BY CreatedDate DESC
-      LIMIT 200
-    ]) {
-      rows.add(new ProspectRow(l));
+  /** The org's stage order and display labels; unknown stages sort last by name. */
+  private static void applyStageOrder(Map<String, PipelineStage> byStage) {
+    if (byStage.isEmpty()) {
+      return;
     }
-    return rows;
-  }
-
-  private static List<MandateRow> mandateRows(Id ownerId) {
-    List<MandateRow> rows = new List<MandateRow>();
-    for (Opportunity o : [
-      SELECT Id, Name, StageName, Amount, CloseDate, AccountId, Account.Name
-      FROM Opportunity
-      WHERE IsClosed = FALSE AND OwnerId = :ownerId
+    Set<String> keys = byStage.keySet();
+    for (OpportunityStage st : [
+      SELECT ApiName, MasterLabel, SortOrder
+      FROM OpportunityStage
+      WHERE ApiName IN :keys
       WITH USER_MODE
-      ORDER BY CloseDate ASC NULLS LAST
-      LIMIT 200
     ]) {
-      rows.add(new MandateRow(o));
+      PipelineStage s = byStage.get(st.ApiName);
+      if (s != null) {
+        s.sortOrder = st.SortOrder;
+        s.label = st.MasterLabel;
+      }
     }
-    return rows;
   }
 
   /**
@@ -488,10 +738,15 @@ public with sharing class AdvisorCockpitService {
       // is set on 369 of 614 person accounts against 2 of 242 households. Households get
       // their own view, where AUM and relationships live.
       Boolean wantHouseholds = TYPE_HOUSEHOLD.equalsIgnoreCase(typeFilter);
+      // "Accounts" lists Person and Business Accounts together.
+      Boolean wantAccounts = TYPE_ACCOUNT.equalsIgnoreCase(typeFilter);
       Boolean wantPeople =
-        String.isBlank(typeFilter) || TYPE_PERSON.equalsIgnoreCase(typeFilter);
+        String.isBlank(typeFilter) ||
+        wantAccounts ||
+        TYPE_PERSON.equalsIgnoreCase(typeFilter);
       Boolean wantBusinesses =
         String.isBlank(typeFilter) ||
+        wantAccounts ||
         TYPE_BUSINESS.equalsIgnoreCase(typeFilter);
       Boolean wantProspects =
         String.isBlank(typeFilter) ||
@@ -501,30 +756,48 @@ public with sharing class AdvisorCockpitService {
 
       // Counts are always for every type, whatever is filtered, so the chips can show
       // what switching to them would reveal.
-      Set<Id> hhIds = householdsInScope(scope, ownerId);
+      AdvisorCockpitScope book = AdvisorCockpitScope.of(scope, ownerId);
+      Id ownedId = book.ownedId;
+      Id excludedOwnerId = book.excludedOwnerId;
+      Set<Id> teamAccountIds = book.teamAccountIds();
+      Set<Id> teamOppIds = book.teamOpportunityIds();
+
+      Set<Id> hhIds = book.householdIds();
       out.householdCount = hhIds.size();
       out.prospectCount = [
         SELECT COUNT()
         FROM Lead
-        WHERE IsConverted = FALSE AND OwnerId = :ownerId
+        WHERE IsConverted = FALSE AND OwnerId = :ownedId
         WITH USER_MODE
       ];
       out.mandateCount = [
         SELECT COUNT()
         FROM Opportunity
-        WHERE IsClosed = FALSE AND OwnerId = :ownerId
+        WHERE
+          IsClosed = FALSE
+          AND (OwnerId = :ownedId
+          OR Id IN :teamOppIds)
+          AND OwnerId != :excludedOwnerId
         WITH USER_MODE
       ];
       out.personCount = [
         SELECT COUNT()
         FROM Account
-        WHERE IsPersonAccount = TRUE AND OwnerId = :ownerId
+        WHERE
+          IsPersonAccount = TRUE
+          AND (OwnerId = :ownedId
+          OR Id IN :teamAccountIds)
+          AND OwnerId != :excludedOwnerId
         WITH USER_MODE
       ];
       out.businessCount = [
         SELECT COUNT()
         FROM Account
-        WHERE RecordType.DeveloperName = :BUSINESS_RT AND OwnerId = :ownerId
+        WHERE
+          RecordType.DeveloperName = :BUSINESS_RT
+          AND (OwnerId = :ownedId
+          OR Id IN :teamAccountIds)
+          AND OwnerId != :excludedOwnerId
         WITH USER_MODE
       ];
       // The headline count is what you follow up, which no longer includes households —
@@ -552,6 +825,7 @@ public with sharing class AdvisorCockpitService {
           Map<Id, LastContact> recency = lastContactByHousehold(searchIds);
           Map<Id, MandateRollup> mandates = mandatesByHousehold(searchIds);
           Map<Id, Integer> members = memberCounts(searchIds);
+          Map<Id, Review> reviews = reviewByHousehold(searchIds);
           for (Account a : [
             SELECT Id, Name, Type, FF_AllAssetsTotalHH__c
             FROM Account
@@ -573,15 +847,11 @@ public with sharing class AdvisorCockpitService {
               m == 0
               ? a.Type
               : m + (m == 1 ? ' member' : ' members');
-            r.attentionDays = lc == null
-              ? null
-              : lc.activityDate.daysBetween(Date.today());
+            applyContact(r, lc);
             r.attentionLabel = lc == null
               ? 'Never contacted'
               : r.attentionDays + ' d since contact';
-            r.attentionVariant = statusFor(r.attentionDays);
-            r.cohort = cohortFor(r.attentionDays);
-            r.lastActivity = lc == null ? null : lc.subject;
+            applyReview(r, reviews.get(a.Id));
             // Assets first; a household with no rollup falls back to its open mandates
             // so it is not stranded at the bottom of its cohort.
             r.value = a.FF_AllAssetsTotalHH__c != null
@@ -592,22 +862,24 @@ public with sharing class AdvisorCockpitService {
                 roll.count + (roll.count == 1 ? ' open opp' : ' open opps');
               r.amount = roll.value;
             }
+            r.applyRelation(book.householdRelation(a.Id));
             out.rows.add(r);
           }
         }
       }
 
       if (wantPeople || wantBusinesses) {
-        out.rows.addAll(accountRows(ownerId, wantPeople, wantBusinesses, term));
+        out.rows.addAll(accountRows(book, wantPeople, wantBusinesses, term));
       }
 
       if (wantProspects) {
+        AdvisorCockpitScope.Relation leadRel = book.leadRelation();
         for (
           Lead l : term == null
             ? [
                 SELECT Id, Name, Company, Status, CreatedDate, LastActivityDate
                 FROM Lead
-                WHERE IsConverted = FALSE AND OwnerId = :ownerId
+                WHERE IsConverted = FALSE AND OwnerId = :ownedId
                 WITH USER_MODE
                 ORDER BY CreatedDate DESC
                 LIMIT 500
@@ -617,7 +889,7 @@ public with sharing class AdvisorCockpitService {
                 FROM Lead
                 WHERE
                   IsConverted = FALSE
-                  AND OwnerId = :ownerId
+                  AND OwnerId = :ownedId
                   AND Name LIKE :term
                 WITH USER_MODE
                 ORDER BY CreatedDate DESC
@@ -649,6 +921,7 @@ public with sharing class AdvisorCockpitService {
           );
           // A lead has no money attached in this org, so it orders by name inside its
           // cohort rather than pretending to a value it does not have.
+          r.applyRelation(leadRel);
           out.rows.add(r);
         }
       }
@@ -664,9 +937,16 @@ public with sharing class AdvisorCockpitService {
                   Amount,
                   CloseDate,
                   AccountId,
-                  Account.Name
+                  Account.Name,
+                  Probability,
+                  LastStageChangeInDays,
+                  OwnerId
                 FROM Opportunity
-                WHERE IsClosed = FALSE AND OwnerId = :ownerId
+                WHERE
+                  IsClosed = FALSE
+                  AND (OwnerId = :ownedId
+                  OR Id IN :teamOppIds)
+                  AND OwnerId != :excludedOwnerId
                 WITH USER_MODE
                 ORDER BY CloseDate ASC NULLS LAST
                 LIMIT 500
@@ -679,11 +959,16 @@ public with sharing class AdvisorCockpitService {
                   Amount,
                   CloseDate,
                   AccountId,
-                  Account.Name
+                  Account.Name,
+                  Probability,
+                  LastStageChangeInDays,
+                  OwnerId
                 FROM Opportunity
                 WHERE
                   IsClosed = FALSE
-                  AND OwnerId = :ownerId
+                  AND (OwnerId = :ownedId
+                  OR Id IN :teamOppIds)
+                  AND OwnerId != :excludedOwnerId
                   AND (Name LIKE :term
                   OR Account.Name LIKE :term)
                 WITH USER_MODE
@@ -697,8 +982,13 @@ public with sharing class AdvisorCockpitService {
           r.recordType = TYPE_MANDATE;
           r.typeLabel = 'Opportunity';
           r.name = o.Name;
-          r.subtitle = o.AccountId == null ? o.StageName : o.Account.Name;
-          r.badge = o.StageName;
+          r.subtitle = o.AccountId == null ? null : o.Account.Name;
+          // The stage gets its own line in the UI (pill, probability, time in stage)
+          // rather than a generic badge, so it is sent as typed fields.
+          r.stage = o.StageName;
+          r.probability = o.Probability;
+          r.daysInStage = o.LastStageChangeInDays;
+          r.closeDate = o.CloseDate;
           r.amount = o.Amount;
           if (o.CloseDate != null) {
             Integer past = o.CloseDate.daysBetween(Date.today());
@@ -717,6 +1007,7 @@ public with sharing class AdvisorCockpitService {
             o.CloseDate == null ? null : (pastClose ? r.attentionDays : 0)
           );
           r.value = o.Amount;
+          r.applyRelation(book.opportunityRelation(o.Id, o.OwnerId));
           out.rows.add(r);
         }
       }
@@ -731,40 +1022,63 @@ public with sharing class AdvisorCockpitService {
         String c = r.cohort == null ? COHORT_RECENT : r.cohort;
         tally.put(c, tally.containsKey(c) ? tally.get(c) + 1 : 1);
       }
-      for (
-        String c : new List<String>{
-          COHORT_NEVER,
-          COHORT_OVER_2Y,
-          COHORT_1_2Y,
-          COHORT_6_12M,
-          COHORT_RECENT
-        }
-      ) {
-        CohortCount cc = new CohortCount();
-        cc.key = c;
-        cc.count = tally.containsKey(c) ? tally.get(c) : 0;
-        out.cohorts.add(cc);
+      for (String c : COHORT_KEYS) {
+        out.cohorts.add(
+          new CohortCount(c, tally.containsKey(c) ? tally.get(c) : 0)
+        );
       }
+
+      // What each recency choice would leave, for the contact type asked about, so the
+      // dropdown can show its counts before the advisor switches.
+      String recencyType = String.isNotBlank(cohortFilter) &&
+        cohortFilter.contains('|')
+        ? cohortFilter.substringAfter('|')
+        : '';
+      String recencySuffix = String.isBlank(recencyType)
+        ? ''
+        : '|' + recencyType;
+      out.recency = new List<CohortCount>();
+      Integer customers = 0;
+      for (UnifiedRow r : out.rows) {
+        if (isCustomer(r.recordType)) {
+          customers++;
+        }
+      }
+      out.recency.add(new CohortCount('', customers));
+      for (
+        String key : new List<String>{ RECENCY_3M, RECENCY_6M, RECENCY_12M }
+      ) {
+        Integer n = 0;
+        for (UnifiedRow r : out.rows) {
+          if (
+            isCustomer(r.recordType) && passesRecency(r, key + recencySuffix)
+          ) {
+            n++;
+          }
+        }
+        out.recency.add(new CohortCount(key, n));
+      }
+
       if (String.isNotBlank(cohortFilter)) {
         List<UnifiedRow> kept = new List<UnifiedRow>();
         for (UnifiedRow r : out.rows) {
-          if (cohortFilter.equalsIgnoreCase(r.cohort)) {
+          if (passesRecency(r, cohortFilter)) {
             kept.add(r);
           }
         }
+        // `shown` stays the number loaded, so "Showing X of Y" only ever reports the
+        // 500-row cap — never a filter the advisor chose on purpose.
         out.rows = kept;
-        out.shown = kept.size();
       }
       return out;
     } catch (Exception e) {
-      throw new AuraHandledException(
-        'Failed to load the list: ' + e.getMessage()
-      );
+      throw auraError('Failed to load the list: ' + e.getMessage());
     }
   }
 
   /**
-   * People and companies the advisor owns — the records a follow-up actually lands on.
+   * People and companies in the advisor's book — the records a follow-up actually lands
+   * on. Owned, and in the team scopes also those the advisor is on the account team of.
    *
    * Ranked by the household's AUM, because that is the one money figure populated in
    * this org: FinServ__AUM__c is set on 25 of Jonas Abraham's 614 person accounts, while
@@ -773,22 +1087,18 @@ public with sharing class AdvisorCockpitService {
    * anyway.
    */
   private static List<UnifiedRow> accountRows(
-    Id ownerId,
+    AdvisorCockpitScope book,
     Boolean wantPeople,
     Boolean wantBusinesses,
     String term
   ) {
     List<UnifiedRow> rows = new List<UnifiedRow>();
-    List<String> wanted = new List<String>();
-    if (wantPeople) {
-      wanted.add(TYPE_PERSON);
-    }
-    if (wantBusinesses) {
-      wanted.add(TYPE_BUSINESS);
-    }
-    if (wanted.isEmpty()) {
+    if (!wantPeople && !wantBusinesses) {
       return rows;
     }
+    Id ownedId = book.ownedId;
+    Id excludedOwnerId = book.excludedOwnerId;
+    Set<Id> teamAccountIds = book.teamAccountIds();
 
     List<Account> accounts = term == null
       ? [
@@ -798,10 +1108,16 @@ public with sharing class AdvisorCockpitService {
             IsPersonAccount,
             Type,
             LastActivityDate,
-            RelatedHouseholdAccount__c
+            RelatedHouseholdAccount__c,
+            OwnerId,
+            Doc_Expires_In__c,
+            PersonBirthdate,
+            Date_of_Birth__c
           FROM Account
           WHERE
-            OwnerId = :ownerId
+            (OwnerId = :ownedId
+            OR Id IN :teamAccountIds)
+            AND OwnerId != :excludedOwnerId
             AND (IsPersonAccount = TRUE
             OR RecordType.DeveloperName = :BUSINESS_RT)
           WITH USER_MODE
@@ -815,10 +1131,16 @@ public with sharing class AdvisorCockpitService {
             IsPersonAccount,
             Type,
             LastActivityDate,
-            RelatedHouseholdAccount__c
+            RelatedHouseholdAccount__c,
+            OwnerId,
+            Doc_Expires_In__c,
+            PersonBirthdate,
+            Date_of_Birth__c
           FROM Account
           WHERE
-            OwnerId = :ownerId
+            (OwnerId = :ownedId
+            OR Id IN :teamAccountIds)
+            AND OwnerId != :excludedOwnerId
             AND (IsPersonAccount = TRUE
             OR RecordType.DeveloperName = :BUSINESS_RT)
             AND Name LIKE :term
@@ -858,6 +1180,13 @@ public with sharing class AdvisorCockpitService {
       }
     }
 
+    // The same contact definition and type split as households, read off the account
+    // itself. LastActivityDate cannot serve: it counts plain tasks, carries no type and
+    // never sees archived rows.
+    Map<Id, LastContact> contacts = lastContactByAccount(
+      new Map<Id, Account>(accounts).keySet()
+    );
+
     for (Account a : accounts) {
       Boolean isPerson = a.IsPersonAccount;
       if (isPerson && !wantPeople) {
@@ -870,22 +1199,141 @@ public with sharing class AdvisorCockpitService {
       r.id = a.Id;
       r.url = '/' + a.Id;
       r.recordType = isPerson ? TYPE_PERSON : TYPE_BUSINESS;
-      r.typeLabel = isPerson ? 'Person' : 'Business';
+      r.typeLabel = isPerson ? 'Person Account' : 'Business Account';
       r.name = a.Name;
       Account hh = households.get(toAccountId(a.RelatedHouseholdAccount__c));
       r.subtitle = hh != null ? hh.Name : a.Type;
+      r.segment = segmentOf(a.Type);
       r.value = hh == null ? null : hh.FF_AllAssetsTotalHH__c;
-      if (a.LastActivityDate != null) {
-        r.attentionDays = a.LastActivityDate.daysBetween(Date.today());
-        r.attentionLabel = r.attentionDays + ' d since activity';
-      } else {
-        r.attentionLabel = 'No activity logged';
+      LastContact lc = contacts.get(a.Id);
+      applyContact(r, lc);
+      r.attentionLabel = lc == null
+        ? 'Never contacted'
+        : r.attentionDays + ' d since contact';
+      if (a.Doc_Expires_In__c != null) {
+        applyReview(r, new Review(a.Doc_Expires_In__c.intValue(), null));
       }
-      r.attentionVariant = statusFor(r.attentionDays);
-      r.cohort = cohortFor(a.LastActivityDate == null ? null : r.attentionDays);
+      if (isPerson) {
+        applyBirthday(r, birthdateOf(a));
+      }
+      r.applyRelation(book.accountRelation(a.Id, a.OwnerId));
       rows.add(r);
     }
     return rows;
+  }
+
+  /**
+   * Customers are Account.Type "Customer"; prospects are its three prospect values. Every
+   * other type — Other, Terminated agreement, suppliers, blank — is "other".
+   */
+  @TestVisible
+  private static String segmentOf(String accountType) {
+    if (accountType == CUSTOMER_TYPE) {
+      return SEGMENT_CUSTOMER;
+    }
+    if (accountType != null && PROSPECT_TYPES.contains(accountType)) {
+      return SEGMENT_PROSPECT;
+    }
+    return SEGMENT_OTHER;
+  }
+
+  // ── Annual review ─────────────────────────────────────────────────────────
+
+  /**
+   * The annual review expiry per household: the soonest of the household's own
+   * Doc_Expires_In__c and every member's, because one member's lapsed documentation
+   * blocks trading for that member whatever the household says. The formula field is
+   * read as it is (days left, negative once expired), so the cockpit always agrees with
+   * the automation that sets Trading Status.
+   */
+  @TestVisible
+  private static Map<Id, Review> reviewByHousehold(Set<Id> householdIds) {
+    Map<Id, Review> out = new Map<Id, Review>();
+    if (householdIds == null || householdIds.isEmpty()) {
+      return out;
+    }
+    Map<Id, Set<Id>> memberToHouseholds = memberMap(householdIds);
+    Set<Id> ids = new Set<Id>(householdIds);
+    ids.addAll(memberToHouseholds.keySet());
+    for (Account a : [
+      SELECT Id, Name, Doc_Expires_In__c
+      FROM Account
+      WHERE Id IN :ids AND Doc_Closed_Date__c != NULL
+      WITH USER_MODE
+    ]) {
+      if (a.Doc_Expires_In__c == null) {
+        continue;
+      }
+      Integer days = a.Doc_Expires_In__c.intValue();
+      Set<Id> targets = new Set<Id>();
+      if (householdIds.contains(a.Id)) {
+        targets.add(a.Id);
+      }
+      if (memberToHouseholds.containsKey(a.Id)) {
+        targets.addAll(memberToHouseholds.get(a.Id));
+      }
+      for (Id hhId : targets) {
+        Review current = out.get(hhId);
+        if (current == null || days < current.days) {
+          out.put(hhId, new Review(days, a.Id == hhId ? null : a.Name));
+        }
+      }
+    }
+    return out;
+  }
+
+  private static void applyReview(UnifiedRow r, Review rev) {
+    if (rev == null) {
+      return;
+    }
+    r.reviewDays = rev.days;
+    r.reviewDate = Date.today().addDays(rev.days);
+    r.reviewSource = rev.source;
+  }
+
+  // ── Birthdays ─────────────────────────────────────────────────────────────
+
+  /** PersonBirthdate, falling back to the org's own Date_of_Birth__c. */
+  private static Date birthdateOf(Account a) {
+    return a.PersonBirthdate != null ? a.PersonBirthdate : a.Date_of_Birth__c;
+  }
+
+  /**
+   * The next birthday on or after `fromDay`. A 29 February birthday falls on 28 February
+   * in other years, which is when it is celebrated in practice.
+   */
+  @TestVisible
+  private static Date nextBirthday(Date birthdate, Date fromDay) {
+    if (birthdate == null || fromDay == null) {
+      return null;
+    }
+    Date candidate = birthdayIn(birthdate, fromDay.year());
+    if (candidate < fromDay) {
+      candidate = birthdayIn(birthdate, fromDay.year() + 1);
+    }
+    return candidate;
+  }
+
+  private static Date birthdayIn(Date birthdate, Integer year) {
+    Integer day = birthdate.day();
+    if (birthdate.month() == 2 && day == 29 && !Date.isLeapYear(year)) {
+      day = 28;
+    }
+    return Date.newInstance(year, birthdate.month(), day);
+  }
+
+  private static void applyBirthday(UnifiedRow r, Date birthdate) {
+    if (birthdate == null) {
+      return;
+    }
+    r.birthdate = birthdate;
+    // 1 January is a year-only placeholder in this org; see getBirthdays.
+    if (birthdate.month() == 1 && birthdate.day() == 1) {
+      return;
+    }
+    Date next = nextBirthday(birthdate, Date.today());
+    r.birthdayInDays = Date.today().daysBetween(next);
+    r.turningAge = next.year() - birthdate.year();
   }
 
   private static Map<Id, Integer> memberCounts(Set<Id> householdIds) {
@@ -920,6 +1368,10 @@ public with sharing class AdvisorCockpitService {
   public static WorkQueue getWorkQueue(String scope, String advisorId) {
     try {
       Id ownerId = effectiveOwnerId(advisorId);
+      AdvisorCockpitScope book = AdvisorCockpitScope.of(scope, ownerId);
+      Id ownedId = book.ownedId;
+      Id excludedOwnerId = book.excludedOwnerId;
+      Set<Id> teamOppIds = book.teamOpportunityIds();
       WorkQueue q = new WorkQueue();
       q.groups = new List<QueueGroup>();
       q.total = 0;
@@ -928,8 +1380,9 @@ public with sharing class AdvisorCockpitService {
       //    a standard field and says how long it has sat where it is — "stuck in First
       //    Meeting for 444 days" is a sharper statement than "444 days overdue".
       QueueGroup money = newGroup(
-        'Biggest money at risk',
-        'Open mandates past their close date'
+        'Opportunities',
+        'Opportunities past their close date',
+        TYPE_MANDATE
       );
       for (Opportunity o : [
         SELECT
@@ -940,9 +1393,15 @@ public with sharing class AdvisorCockpitService {
           CloseDate,
           LastStageChangeInDays,
           AccountId,
-          Account.Name
+          Account.Name,
+          OwnerId
         FROM Opportunity
-        WHERE IsClosed = FALSE AND OwnerId = :ownerId AND CloseDate < TODAY
+        WHERE
+          IsClosed = FALSE
+          AND (OwnerId = :ownedId
+          OR Id IN :teamOppIds)
+          AND OwnerId != :excludedOwnerId
+          AND CloseDate < TODAY
         WITH USER_MODE
         ORDER BY Amount DESC NULLS LAST
         LIMIT 8
@@ -961,12 +1420,13 @@ public with sharing class AdvisorCockpitService {
           : 'Stuck in ' + o.StageName + ' for ' + stuck + ' days';
         i.ageDays = o.CloseDate.daysBetween(Date.today());
         i.ageLabel = i.ageDays + ' d past close';
+        i.applyRelation(book.opportunityRelation(o.Id, o.OwnerId));
         money.items.add(i);
       }
       addGroup(q, money);
 
       // 2. Households with no recorded contact at all, most valuable first.
-      Set<Id> hhIds = householdsInScope(scope, ownerId);
+      Set<Id> hhIds = book.householdIds();
       Map<Id, LastContact> recency = lastContactByHousehold(hhIds);
       Set<Id> neverIds = new Set<Id>();
       for (Id hhId : hhIds) {
@@ -975,8 +1435,9 @@ public with sharing class AdvisorCockpitService {
         }
       }
       QueueGroup never = newGroup(
-        'Clients you have never spoken to',
-        'No call, meeting or email on the household or any member'
+        'Customers you have never spoken to',
+        'Households with no call, event or email on the household or any member',
+        TYPE_HOUSEHOLD
       );
       if (!neverIds.isEmpty()) {
         for (Account a : [
@@ -995,22 +1456,81 @@ public with sharing class AdvisorCockpitService {
           i.value = a.FF_AllAssetsTotalHH__c;
           i.detail = a.Type == null ? 'Never contacted' : a.Type;
           i.ageLabel = 'Never contacted';
+          i.applyRelation(book.householdRelation(a.Id));
           never.items.add(i);
         }
       }
       addGroup(q, never);
 
+      // 2b. Annual reviews: documentation expired or expiring in the next 45 days,
+      //     soonest first. Read from Doc_Expires_In__c — the field that blocks trading
+      //     when it runs out — on the household or any of its members.
+      QueueGroup reviews = newGroup(
+        'Annual reviews due',
+        'Households whose annual review documentation has expired or expires within ' +
+          REVIEW_HORIZON_DAYS +
+          ' days',
+        TYPE_HOUSEHOLD
+      );
+      Map<Id, Review> dueReviews = new Map<Id, Review>();
+      Map<Id, Review> allReviews = reviewByHousehold(hhIds);
+      for (Id reviewedId : allReviews.keySet()) {
+        Review rev = allReviews.get(reviewedId);
+        if (rev.days <= REVIEW_HORIZON_DAYS) {
+          dueReviews.put(reviewedId, rev);
+        }
+      }
+      if (!dueReviews.isEmpty()) {
+        List<ReviewItem> sorted = new List<ReviewItem>();
+        Set<Id> dueIds = dueReviews.keySet();
+        for (Account a : [
+          SELECT Id, Name, FF_AllAssetsTotalHH__c
+          FROM Account
+          WHERE Id IN :dueIds
+          WITH USER_MODE
+        ]) {
+          sorted.add(new ReviewItem(a, dueReviews.get(a.Id)));
+        }
+        sorted.sort();
+        for (Integer n = 0; n < sorted.size() && n < 8; n++) {
+          ReviewItem ri = sorted[n];
+          QueueItem i = new QueueItem();
+          i.id = ri.account.Id;
+          i.recordType = TYPE_HOUSEHOLD;
+          i.typeLabel = 'Household';
+          i.title = ri.account.Name;
+          i.value = ri.account.FF_AllAssetsTotalHH__c;
+          Integer days = ri.review.days;
+          // No ageDays: it means "days since" elsewhere, and a review lies ahead.
+          i.status = 'review';
+          i.reviewDays = days;
+          i.detail = ri.review.source == null
+            ? 'Annual review ' + Date.today().addDays(days).format()
+            : 'Annual review ' +
+              Date.today().addDays(days).format() +
+              ' · ' +
+              ri.review.source;
+          i.ageLabel = days < 0
+            ? 'Expired ' + (-days) + ' d ago'
+            : days == 0 ? 'Expires today' : 'Expires in ' + days + ' d';
+          i.applyRelation(book.householdRelation(ri.account.Id));
+          reviews.items.add(i);
+        }
+      }
+      addGroup(q, reviews);
+
       // 3. Leads with nothing logged, oldest first.
       QueueGroup cold = newGroup(
         'Leads going cold',
-        'Open leads with no activity recorded'
+        'Open leads with no activity recorded',
+        TYPE_PROSPECT
       );
       for (Lead l : [
         SELECT Id, Name, Company, Status, CreatedDate, LastActivityDate
         FROM Lead
         WHERE
           IsConverted = FALSE
-          AND OwnerId = :ownerId
+          AND OwnerId = :ownedId
           AND LastActivityDate = NULL
         WITH USER_MODE
         ORDER BY CreatedDate ASC
@@ -1026,14 +1546,16 @@ public with sharing class AdvisorCockpitService {
           ? null
           : l.CreatedDate.date().daysBetween(Date.today());
         i.ageLabel = i.ageDays + ' d old, nothing logged';
+        i.applyRelation(book.leadRelation());
         cold.items.add(i);
       }
       addGroup(q, cold);
 
       // 4. Tasks the advisor already committed to and has not closed.
       QueueGroup tasks = newGroup(
-        'Tasks you owe',
-        'Open tasks whose due date has passed'
+        'Tasks past their due date',
+        'Open tasks whose due date has passed',
+        TYPE_TASK
       );
       for (Task t : [
         SELECT Id, Subject, ActivityDate, WhatId, What.Name
@@ -1070,16 +1592,153 @@ public with sharing class AdvisorCockpitService {
       ];
       return q;
     } catch (Exception e) {
-      throw new AuraHandledException(
-        'Failed to load the work queue: ' + e.getMessage()
-      );
+      throw auraError('Failed to load the work queue: ' + e.getMessage());
     }
   }
 
-  private static QueueGroup newGroup(String title, String subtitle) {
+  // ── Birthdays ─────────────────────────────────────────────────────────────
+
+  /**
+   * Person Accounts in the book with a birthday in the next `days` days (default 28, so
+   * an advisor has four weeks to prepare), soonest first, each with its relation.
+   *
+   * Reads PersonBirthdate, falling back to Date_of_Birth__c. The birth months the window
+   * covers are filtered in SOQL; the exact day is worked out here, so the window works
+   * across a year end and a 29 February birthday falls on 28 February in other years.
+   *
+   * 1 January is left out: 187 of one advisor's 409 birthdates sit on it, which is a
+   * year-only placeholder, not a birthday. How many were left out is returned so the UI
+   * can say so rather than silently look complete.
+   */
+  @AuraEnabled(cacheable=true)
+  public static Birthdays getBirthdays(
+    String scope,
+    String advisorId,
+    Integer days
+  ) {
+    try {
+      Integer window = days == null ||
+        days <= 0 ||
+        days > 366
+        ? BIRTHDAY_DAYS
+        : days;
+      Id ownerId = effectiveOwnerId(advisorId);
+      AdvisorCockpitScope book = AdvisorCockpitScope.of(scope, ownerId);
+      Id ownedId = book.ownedId;
+      Id excludedOwnerId = book.excludedOwnerId;
+      Set<Id> teamAccountIds = book.teamAccountIds();
+
+      Date today = Date.today();
+      Date until = today.addDays(window);
+      Set<Integer> months = new Set<Integer>();
+      for (Date d = today; d <= until; d = d.addMonths(1).toStartOfMonth()) {
+        months.add(d.month());
+      }
+      months.add(until.month());
+
+      Birthdays out = new Birthdays();
+      out.days = window;
+      out.rows = new List<BirthdayRow>();
+      out.placeholderCount = 0;
+      Set<String> hhIdStrings = new Set<String>();
+      List<Account> found = [
+        SELECT
+          Id,
+          Name,
+          OwnerId,
+          PersonBirthdate,
+          Date_of_Birth__c,
+          RelatedHouseholdAccount__c
+        FROM Account
+        WHERE
+          IsPersonAccount = TRUE
+          AND (OwnerId = :ownedId
+          OR Id IN :teamAccountIds)
+          AND OwnerId != :excludedOwnerId
+          AND (CALENDAR_MONTH(PersonBirthdate) IN :months
+          OR (PersonBirthdate = NULL
+          AND CALENDAR_MONTH(Date_of_Birth__c) IN :months))
+        WITH USER_MODE
+        LIMIT 5000
+      ];
+      for (Account a : found) {
+        if (String.isNotBlank(a.RelatedHouseholdAccount__c)) {
+          hhIdStrings.add(a.RelatedHouseholdAccount__c.trim());
+        }
+      }
+      Map<Id, String> householdNames = householdNamesFor(hhIdStrings);
+
+      for (Account a : found) {
+        Date born = birthdateOf(a);
+        if (born == null) {
+          continue;
+        }
+        Date next = nextBirthday(born, today);
+        if (next > until) {
+          continue;
+        }
+        if (born.month() == 1 && born.day() == 1) {
+          out.placeholderCount++;
+          continue;
+        }
+        BirthdayRow r = new BirthdayRow();
+        r.id = a.Id;
+        r.name = a.Name;
+        r.birthdate = born;
+        r.nextBirthday = next;
+        r.inDays = today.daysBetween(next);
+        r.turningAge = next.year() - born.year();
+        r.roundAge = r.turningAge >= 30 && Math.mod(r.turningAge, 10) == 0;
+        r.householdName = householdNames.get(
+          toAccountId(a.RelatedHouseholdAccount__c)
+        );
+        AdvisorCockpitScope.Relation rel = book.accountRelation(
+          a.Id,
+          a.OwnerId
+        );
+        r.relation = rel?.kind;
+        r.relationLabel = rel?.label;
+        out.rows.add(r);
+      }
+      out.rows.sort();
+      return out;
+    } catch (Exception e) {
+      throw auraError('Failed to load birthdays: ' + e.getMessage());
+    }
+  }
+
+  private static Map<Id, String> householdNamesFor(Set<String> rawIds) {
+    Map<Id, String> out = new Map<Id, String>();
+    Set<Id> ids = new Set<Id>();
+    for (String raw : rawIds) {
+      Id hhId = toAccountId(raw);
+      if (hhId != null) {
+        ids.add(hhId);
+      }
+    }
+    if (ids.isEmpty()) {
+      return out;
+    }
+    for (Account a : [
+      SELECT Id, Name
+      FROM Account
+      WHERE Id IN :ids
+      WITH USER_MODE
+    ]) {
+      out.put(a.Id, a.Name);
+    }
+    return out;
+  }
+
+  private static QueueGroup newGroup(
+    String title,
+    String subtitle,
+    String recordType
+  ) {
     QueueGroup g = new QueueGroup();
     g.title = title;
     g.subtitle = subtitle;
+    g.recordType = recordType;
     g.items = new List<QueueItem>();
     return g;
   }
@@ -1096,49 +1755,84 @@ public with sharing class AdvisorCockpitService {
   // ── Write-back ────────────────────────────────────────────────────────────
 
   /**
+   * Retires this user's cached last-contact rollup. The components call it before a
+   * Refresh, and after record saves made through Lightning Data Service (task completion,
+   * due dates), which do not pass through the write methods below.
+   */
+  @AuraEnabled
+  public static void clearCache() {
+    AdvisorCockpitCache.invalidate();
+  }
+
+  /**
    * Log a completed touchpoint against a record.
    *
-   * The only write in the cockpit, and the reason it exists: 2 Tasks were created
-   * org-wide in the last seven days, so every "never contacted" and "686 days overdue"
-   * this view surfaces is partly an artefact of nothing being recorded. A read-only
-   * cockpit can rank that neglect forever without reducing it.
+   * The reason the cockpit writes at all: 2 Tasks were created org-wide in the last
+   * seven days, so every "never contacted" and "686 days overdue" this view surfaces is
+   * partly an artefact of nothing being recorded. A read-only cockpit can rank that
+   * neglect forever without reducing it.
    *
    * Not cacheable, and `with sharing` plus the explicit CRUD check below means a viewer
    * can only log against a record they could already edit.
+   *
+   * `kind` decides where the touchpoint lands when contact is split by type: `call` and
+   * `email` are completed Tasks with that TaskSubtype (a subtype can only be set on
+   * insert), `meeting` is a past Event of 30 minutes ending now. Blank means call.
    */
   @AuraEnabled
   public static String logTouchpoint(
     String recordId,
     String subject,
-    String note
+    String note,
+    String kind
   ) {
     try {
       if (String.isBlank(recordId)) {
-        throw new AuraHandledException('No record to log against.');
-      }
-      if (!Schema.sObjectType.Task.isCreateable()) {
-        throw new AuraHandledException(
-          'You do not have permission to log activity.'
-        );
+        throw auraError('No record to log against.');
       }
       Id rid = (Id) recordId;
+      String title = String.isBlank(subject) ? 'Logged from cockpit' : subject;
+      if (KIND_MEETING.equalsIgnoreCase(kind)) {
+        return logMeeting(rid, title, note);
+      }
+      if (!Schema.sObjectType.Task.isCreateable()) {
+        throw auraError('You do not have permission to log activity.');
+      }
       Task t = new Task();
-      t.Subject = String.isBlank(subject) ? 'Logged from cockpit' : subject;
+      t.Subject = title;
       t.Description = note;
       t.Status = 'Completed';
       t.ActivityDate = Date.today();
+      t.TaskSubtype = KIND_EMAIL.equalsIgnoreCase(kind) ? 'Email' : 'Call';
       linkTask(t, rid);
       Database.insert(t, AccessLevel.USER_MODE);
+      AdvisorCockpitCache.invalidate();
       return t.Id;
     } catch (DmlException e) {
-      throw new AuraHandledException(
-        'Could not log the touchpoint: ' + e.getDmlMessage(0)
-      );
+      throw auraError('Could not log the touchpoint: ' + e.getDmlMessage(0));
     } catch (Exception e) {
-      throw new AuraHandledException(
-        'Could not log the touchpoint: ' + e.getMessage()
-      );
+      throw auraError('Could not log the touchpoint: ' + e.getMessage());
     }
+  }
+
+  /** A meeting that already happened: a 30-minute Event ending now, on the same links. */
+  private static String logMeeting(Id rid, String subject, String note) {
+    if (!Schema.sObjectType.Event.isCreateable()) {
+      throw auraError('You do not have permission to log a meeting.');
+    }
+    Task links = new Task();
+    linkTask(links, rid);
+    Datetime endsAt = Datetime.now();
+    Event e = new Event();
+    e.Subject = subject;
+    e.Description = note;
+    e.StartDateTime = endsAt.addMinutes(-30);
+    e.EndDateTime = endsAt;
+    e.WhatId = links.WhatId;
+    e.WhoId = links.WhoId;
+    Database.insert(e, AccessLevel.USER_MODE);
+    AdvisorCockpitCache.invalidate();
+    return e.Id;
   }
 
   /**
@@ -1167,50 +1861,6 @@ public with sharing class AdvisorCockpitService {
   }
 
   /**
-   * Create an open task from Household 360, linked to the household or one member.
-   * Status and priority are left to the org's defaults rather than hard-coded, so the
-   * task starts the way one created on the record page would. Owner defaults to the
-   * running user when none is chosen.
-   */
-  @AuraEnabled
-  public static String createTask(
-    String linkedId,
-    String subject,
-    Date dueDate,
-    String description,
-    String ownerId
-  ) {
-    try {
-      if (String.isBlank(linkedId)) {
-        throw new AuraHandledException('Choose who the task is linked to.');
-      }
-      if (String.isBlank(subject)) {
-        throw new AuraHandledException('A task needs a subject.');
-      }
-      Task t = new Task();
-      t.Subject = subject.trim();
-      t.ActivityDate = dueDate;
-      t.Description = description;
-      if (String.isNotBlank(ownerId)) {
-        t.OwnerId = (Id) ownerId;
-      }
-      linkTask(t, (Id) linkedId);
-      Database.insert(t, AccessLevel.USER_MODE);
-      return t.Id;
-    } catch (DmlException e) {
-      throw new AuraHandledException(
-        'Could not create the task: ' + e.getDmlMessage(0)
-      );
-    } catch (AuraHandledException e) {
-      throw e;
-    } catch (Exception e) {
-      throw new AuraHandledException(
-        'Could not create the task: ' + e.getMessage()
-      );
-    }
-  }
-
-  /**
    * Move a meeting to a new start, keeping its length. Reads the current times first so
    * the end moves with the start; sending the start alone would be rejected whenever the
    * new start lands after the old end.
@@ -1219,7 +1869,7 @@ public with sharing class AdvisorCockpitService {
   public static String rescheduleEvent(String eventId, Datetime startDateTime) {
     try {
       if (String.isBlank(eventId) || startDateTime == null) {
-        throw new AuraHandledException('Choose a new date and time.');
+        throw auraError('Choose a new date and time.');
       }
       List<Event> found = [
         SELECT Id, StartDateTime, EndDateTime, IsAllDayEvent
@@ -1229,7 +1879,7 @@ public with sharing class AdvisorCockpitService {
         LIMIT 1
       ];
       if (found.isEmpty()) {
-        throw new AuraHandledException('This meeting is no longer available.');
+        throw auraError('This meeting is no longer available.');
       }
       Event current = found[0];
       Long lengthMs = current.StartDateTime == null ||
@@ -1247,17 +1897,16 @@ public with sharing class AdvisorCockpitService {
         );
       }
       Database.update(e, AccessLevel.USER_MODE);
+      AdvisorCockpitCache.invalidate();
       return e.Id;
     } catch (DmlException e) {
-      throw new AuraHandledException(
+      throw auraError(
         'Could not reschedule the meeting: ' + e.getDmlMessage(0)
       );
     } catch (AuraHandledException e) {
       throw e;
     } catch (Exception e) {
-      throw new AuraHandledException(
-        'Could not reschedule the meeting: ' + e.getMessage()
-      );
+      throw auraError('Could not reschedule the meeting: ' + e.getMessage());
     }
   }
 
@@ -1305,13 +1954,23 @@ public with sharing class AdvisorCockpitService {
       // the worst possible thing to tell someone chasing a missing client.
       return null;
     } catch (Exception e) {
-      throw new AuraHandledException(
-        'Failed to load the record: ' + e.getMessage()
-      );
+      throw auraError('Failed to load the record: ' + e.getMessage());
     }
   }
 
   private class RecordGoneException extends Exception {
+  }
+
+  /**
+   * An AuraHandledException whose message survives outside Lightning. Apex reports a
+   * bare AuraHandledException as "Script-thrown exception" in tests and logs, which hid
+   * the real cause of every caught failure. The component still receives the same text.
+   */
+  @TestVisible
+  private static AuraHandledException auraError(String message) {
+    AuraHandledException e = new AuraHandledException(message);
+    e.setMessage(message);
+    return e;
   }
 
   private static RecordDetail householdDetail(Id hhId) {
@@ -1365,7 +2024,7 @@ public with sharing class AdvisorCockpitService {
       )
     );
     d.stats.add(
-      stat('Open mandates', 'number', roll == null ? 0 : roll.count, null)
+      stat('Open opportunities', 'number', roll == null ? 0 : roll.count, null)
     );
     d.stats.add(
       stat(
@@ -1752,11 +2411,11 @@ public with sharing class AdvisorCockpitService {
   private static DetailSection householdMandates(Id hhId) {
     DetailSection sec = newSection(
       'mandates',
-      'Open mandates',
+      'Open opportunities',
       'table',
-      'No open mandates for this household'
+      'No open opportunities for this household'
     );
-    sec.columns = new List<String>{ 'Mandate', 'Stage', 'Amount', 'Close' };
+    sec.columns = new List<String>{ 'Opportunity', 'Stage', 'Amount', 'Close' };
     for (Opportunity o : [
       SELECT Id, Name, StageName, Amount, CloseDate, AccountId, Account.Name
       FROM Opportunity
@@ -1794,52 +2453,44 @@ public with sharing class AdvisorCockpitService {
       'No activity logged'
     );
     sec.footnote = 'Includes archived activity. Open and future activity is not shown.';
-    if (parentIds == null || parentIds.isEmpty()) {
-      return sec;
-    }
-    List<DetailRow> rows = new List<DetailRow>();
-    // One meeting is routinely attached to several members of the same household — both
-    // spouses on the same annual review — so the fan-out returns it once per parent.
-    // De-duplicate by activity Id or the timeline shows the same event twice.
-    Set<Id> seen = new Set<Id>();
-    for (Account a : [
-      SELECT
-        Id,
-        (
-          SELECT Id, Subject, ActivityDate, ActivityType, ActivitySubtype
-          FROM ActivityHistories
-          WHERE ActivityDate <= TODAY
-          ORDER BY ActivityDate DESC
-          LIMIT 10
-        )
-      FROM Account
-      WHERE Id IN :parentIds
-      WITH USER_MODE
-    ]) {
-      if (a.ActivityHistories == null) {
-        continue;
-      }
-      for (ActivityHistory h : a.ActivityHistories) {
-        if (!seen.add(h.Id)) {
-          continue;
-        }
-        rows.add(
-          activityRow(
-            h.Id,
-            h.Subject,
-            h.ActivityDate,
-            h.ActivityType,
-            h.ActivitySubtype
-          )
-        );
-      }
-    }
+    List<DetailRow> rows = activityRows(
+      AdvisorCockpitActivity.recent(parentIds, 10)
+    );
     sortActivity(rows);
     sec.rows = rows.size() > ACTIVITY_LIMIT
       ? firstRows(rows, ACTIVITY_LIMIT)
       : rows;
     sec.total = sec.rows.size();
     return sec;
+  }
+
+  /**
+   * Side-panel rows for the activities read per parent. One meeting is routinely attached
+   * to several members of the same household — both spouses on the same annual review —
+   * so it arrives once per parent; it is shown once.
+   */
+  private static List<DetailRow> activityRows(
+    Map<Id, List<AdvisorCockpitActivity.Item>> byParent
+  ) {
+    List<DetailRow> rows = new List<DetailRow>();
+    Set<Id> seen = new Set<Id>();
+    for (List<AdvisorCockpitActivity.Item> items : byParent.values()) {
+      for (AdvisorCockpitActivity.Item h : items) {
+        if (!seen.add(h.id)) {
+          continue;
+        }
+        rows.add(
+          activityRow(
+            h.id,
+            h.subject,
+            h.activityDate,
+            h.activityType,
+            h.activitySubtype
+          )
+        );
+      }
+    }
+    return rows;
   }
 
   /** A task opens in the panel like anything else, so it can be dealt with in place. */
@@ -2087,16 +2738,22 @@ public with sharing class AdvisorCockpitService {
           : (hh == null ? 'Not linked to a household' : hh.Name)
       )
     );
-    Integer accountCount = 0;
-    for (AggregateResult ar : [
-      SELECT COUNT(Id) n
-      FROM FinServ__FinancialAccount__c
-      WHERE FinServ__PrimaryOwner__c = :accId AND FinServ__Status__c != 'Closed'
-      WITH USER_MODE
-    ]) {
-      accountCount = (Integer) ar.get('n');
+    // Financial-account access comes from the advisor permission sets, not from the
+    // cockpit's own. Without it the figure is left out; the rest of the panel still loads.
+    if (Schema.SObjectType.FinServ__FinancialAccount__c.isAccessible()) {
+      Integer accountCount = 0;
+      for (AggregateResult ar : [
+        SELECT COUNT(Id) n
+        FROM FinServ__FinancialAccount__c
+        WHERE
+          FinServ__PrimaryOwner__c = :accId
+          AND FinServ__Status__c != 'Closed'
+        WITH USER_MODE
+      ]) {
+        accountCount = (Integer) ar.get('n');
+      }
+      d.stats.add(stat('Open accounts', 'number', accountCount, null));
     }
-    d.stats.add(stat('Open accounts', 'number', accountCount, null));
     d.stats.add(
       stat(
         wantPerson ? 'Age' : 'Industry',
@@ -2198,11 +2855,11 @@ public with sharing class AdvisorCockpitService {
   private static DetailSection accountMandates(Id accId) {
     DetailSection sec = newSection(
       'mandates',
-      'Open mandates',
+      'Open opportunities',
       'table',
-      'No open mandates'
+      'No open opportunities'
     );
-    sec.columns = new List<String>{ 'Mandate', 'Stage', 'Amount' };
+    sec.columns = new List<String>{ 'Opportunity', 'Stage', 'Amount' };
     for (Opportunity o : [
       SELECT Id, Name, StageName, Amount, CloseDate
       FROM Opportunity
@@ -2223,68 +2880,6 @@ public with sharing class AdvisorCockpitService {
     }
     sec.total = sec.rows.size();
     return sec;
-  }
-
-  // ── Task quick update ─────────────────────────────────────────────────────
-
-  /**
-   * Update a task in place, so an overdue item can be dealt with without leaving the
-   * queue. Blank arguments are left alone, so the caller sends only what changed.
-   */
-  @AuraEnabled
-  public static String updateTask(
-    String taskId,
-    String subject,
-    String status,
-    Date dueDate,
-    String description,
-    String ownerId
-  ) {
-    try {
-      if (String.isBlank(taskId)) {
-        throw new AuraHandledException('No task to update.');
-      }
-      Task t = new Task(Id = (Id) taskId);
-      if (String.isNotBlank(subject)) {
-        t.Subject = subject;
-      }
-      if (String.isNotBlank(status)) {
-        t.Status = status;
-      }
-      if (dueDate != null) {
-        t.ActivityDate = dueDate;
-      }
-      if (description != null) {
-        t.Description = description;
-      }
-      if (String.isNotBlank(ownerId)) {
-        t.OwnerId = (Id) ownerId;
-      }
-      Database.update(t, AccessLevel.USER_MODE);
-      return t.Id;
-    } catch (DmlException e) {
-      throw new AuraHandledException(
-        'Could not update the task: ' + e.getDmlMessage(0)
-      );
-    } catch (Exception e) {
-      throw new AuraHandledException(
-        'Could not update the task: ' + e.getMessage()
-      );
-    }
-  }
-
-  /** The Status values this org actually uses, for the quick-update picklist. */
-  @AuraEnabled(cacheable=true)
-  public static List<Option> getTaskStatuses() {
-    List<Option> out = new List<Option>();
-    for (
-      Schema.PicklistEntry e : Task.Status.getDescribe().getPicklistValues()
-    ) {
-      if (e.isActive()) {
-        out.add(new Option(e.getLabel(), e.getValue()));
-      }
-    }
-    return out;
   }
 
   private static RecordDetail prospectDetail(Id leadId) {
@@ -2385,35 +2980,9 @@ public with sharing class AdvisorCockpitService {
       'No activity logged'
     );
     sec.footnote = 'Includes archived activity. Open and future activity is not shown.';
-    for (Lead l : [
-      SELECT
-        Id,
-        (
-          SELECT Id, Subject, ActivityDate, ActivityType, ActivitySubtype
-          FROM ActivityHistories
-          WHERE ActivityDate <= TODAY
-          ORDER BY ActivityDate DESC
-          LIMIT 10
-        )
-      FROM Lead
-      WHERE Id = :leadId
-      WITH USER_MODE
-    ]) {
-      if (l.ActivityHistories == null) {
-        continue;
-      }
-      for (ActivityHistory h : l.ActivityHistories) {
-        sec.rows.add(
-          activityRow(
-            h.Id,
-            h.Subject,
-            h.ActivityDate,
-            h.ActivityType,
-            h.ActivitySubtype
-          )
-        );
-      }
-    }
+    sec.rows.addAll(
+      activityRows(AdvisorCockpitActivity.recent(new Set<Id>{ leadId }, 10))
+    );
     sec.total = sec.rows.size();
     return sec;
   }
@@ -2515,7 +3084,7 @@ public with sharing class AdvisorCockpitService {
       'contacts',
       'Contacts',
       'list',
-      'No contacts on this mandate'
+      'No contacts on this opportunity'
     );
     contacts.columns = new List<String>{ 'Contact', 'Email' };
     for (OpportunityContactRole ocr : [
@@ -2551,35 +3120,9 @@ public with sharing class AdvisorCockpitService {
       'No activity logged'
     );
     sec.footnote = 'Includes archived activity. Open and future activity is not shown.';
-    for (Opportunity o : [
-      SELECT
-        Id,
-        (
-          SELECT Id, Subject, ActivityDate, ActivityType, ActivitySubtype
-          FROM ActivityHistories
-          WHERE ActivityDate <= TODAY
-          ORDER BY ActivityDate DESC
-          LIMIT 10
-        )
-      FROM Opportunity
-      WHERE Id = :oppId
-      WITH USER_MODE
-    ]) {
-      if (o.ActivityHistories == null) {
-        continue;
-      }
-      for (ActivityHistory h : o.ActivityHistories) {
-        sec.rows.add(
-          activityRow(
-            h.Id,
-            h.Subject,
-            h.ActivityDate,
-            h.ActivityType,
-            h.ActivitySubtype
-          )
-        );
-      }
-    }
+    sec.rows.addAll(
+      activityRows(AdvisorCockpitActivity.recent(new Set<Id>{ oppId }, 10))
+    );
     sec.total = sec.rows.size();
     return sec;
   }
@@ -2664,7 +3207,7 @@ public with sharing class AdvisorCockpitService {
       // expansion, so the timeline keeps its ten and says what it excludes.
       return null;
     } catch (Exception e) {
-      throw new AuraHandledException(
+      throw auraError(
         'Could not load the rest of that section: ' + e.getMessage()
       );
     }
@@ -2942,7 +3485,13 @@ public with sharing class AdvisorCockpitService {
         return null;
       }
       List<Account> found = [
-        SELECT Id, Name, Location__c, Owner.Name, FF_AllAssetsTotalHH__c
+        SELECT
+          Id,
+          Name,
+          Location__c,
+          Owner.Name,
+          FF_AllAssetsTotalHH__c,
+          Next_Portfolio_Review_Date__c
         FROM Account
         WHERE Id = :hhId
         WITH USER_MODE
@@ -2959,6 +3508,7 @@ public with sharing class AdvisorCockpitService {
       o.ownerName = a.Owner.Name;
       o.location = a.Location__c;
       o.aum = a.FF_AllAssetsTotalHH__c;
+      o.nextReviewDate = a.Next_Portfolio_Review_Date__c;
 
       o.memberNames = new List<String>();
       for (AccountContactRelation acr : [
@@ -2994,6 +3544,27 @@ public with sharing class AdvisorCockpitService {
       o.events = hh360Events(parents);
       o.timeline = hh360Timeline(parents, o);
 
+      // The header reads the same rollup as every list, so "Last contact" here can never
+      // disagree with the household's row on the left, and splits it by type.
+      LastContact lc = lastContactByHousehold(new Set<Id>{ hhId }).get(hhId);
+      if (lc != null) {
+        o.lastContactDate = lc.activityDate;
+        o.lastContactSubject = lc.subject;
+        o.lastContactKind = lc.kind;
+        o.lastCallDate = lc.lastCall;
+        o.lastEmailDate = lc.lastEmail;
+        o.lastEventDate = lc.lastEvent;
+      }
+      o.daysSinceContact = lc == null ? null : lc.daysSince(null);
+      o.contactStatus = statusFor(o.daysSinceContact);
+
+      Review rev = reviewByHousehold(new Set<Id>{ hhId }).get(hhId);
+      if (rev != null) {
+        o.reviewDays = rev.days;
+        o.reviewDate = Date.today().addDays(rev.days);
+        o.reviewSource = rev.source;
+      }
+
       // The first closed task status, so the checkbox completes a task with a value this
       // org actually accepts rather than a hard-coded "Completed".
       for (TaskStatus ts : [
@@ -3008,8 +3579,39 @@ public with sharing class AdvisorCockpitService {
       }
       return o;
     } catch (Exception e) {
-      throw new AuraHandledException(
-        'Failed to load the household: ' + e.getMessage()
+      throw auraError('Failed to load the household: ' + e.getMessage());
+    }
+  }
+
+  /**
+   * What a task, event or touchpoint on a household can be linked to, for a household
+   * acted on outside Household 360: a list row, This week or the side panel. The same
+   * choices Household 360 offers. The household itself comes back typed `household`, and
+   * the dialog never offers it: activity is always logged on a Person or Business Account.
+   *
+   * Returns an empty list when the household is missing or not visible.
+   */
+  @AuraEnabled(cacheable=true)
+  public static List<LinkOption> getHouseholdLinks(String householdId) {
+    try {
+      Id hhId = toAccountId(householdId);
+      if (hhId == null) {
+        return new List<LinkOption>();
+      }
+      List<Account> found = [
+        SELECT Id, Name
+        FROM Account
+        WHERE Id = :hhId
+        WITH USER_MODE
+        LIMIT 1
+      ];
+      if (found.isEmpty()) {
+        return new List<LinkOption>();
+      }
+      return hh360Links(found[0], memberParents(hhId));
+    } catch (Exception e) {
+      throw auraError(
+        'Failed to load the household members: ' + e.getMessage()
       );
     }
   }
@@ -3219,58 +3821,26 @@ public with sharing class AdvisorCockpitService {
   ) {
     List<TimelineItem> items = new List<TimelineItem>();
     Set<Id> seen = new Set<Id>();
-    for (Account parent : [
-      SELECT
-        Id,
-        Name,
-        (
-          SELECT
-            Id,
-            Subject,
-            ActivityDate,
-            ActivitySubtype,
-            DurationInMinutes,
-            IsTask,
-            Owner.Name
-          FROM ActivityHistories
-          WHERE ActivityDate <= TODAY
-          ORDER BY ActivityDate DESC
-          LIMIT 10
-        )
-      FROM Account
-      WHERE Id IN :parents
-      WITH USER_MODE
-    ]) {
-      if (parent.ActivityHistories == null) {
-        continue;
-      }
-      for (ActivityHistory h : parent.ActivityHistories) {
-        if (!seen.add(h.Id)) {
+    Map<Id, List<AdvisorCockpitActivity.Item>> byParent = AdvisorCockpitActivity.recent(
+      parents,
+      10
+    );
+    for (List<AdvisorCockpitActivity.Item> logged : byParent.values()) {
+      for (AdvisorCockpitActivity.Item h : logged) {
+        if (!seen.add(h.id)) {
           continue;
         }
         TimelineItem t = new TimelineItem();
-        t.id = h.Id;
-        t.kind = activityKind(h.IsTask, h.ActivitySubtype);
-        t.title = String.isBlank(h.Subject) ? '(No subject)' : h.Subject;
-        t.activityDate = h.ActivityDate;
-        t.durationMinutes = h.DurationInMinutes;
-        t.ownerName = h.Owner.Name;
-        t.onName = parent.Name;
+        t.id = h.id;
+        t.kind = activityKind(h.isTask, h.activitySubtype);
+        t.title = String.isBlank(h.subject) ? '(No subject)' : h.subject;
+        t.activityDate = h.activityDate;
+        t.durationMinutes = h.durationMinutes;
+        t.ownerName = h.ownerName;
+        t.onName = h.parentName;
         items.add(t);
-        if (
-          h.ActivityDate != null &&
-          (o.lastContactDate == null ||
-          h.ActivityDate > o.lastContactDate)
-        ) {
-          o.lastContactDate = h.ActivityDate;
-          o.lastContactSubject = t.title;
-        }
       }
     }
-    o.daysSinceContact = o.lastContactDate == null
-      ? null
-      : o.lastContactDate.daysBetween(Date.today());
-    o.contactStatus = statusFor(o.daysSinceContact);
 
     for (OppLine opp : o.opportunities) {
       if (opp.createdDate == null) {
@@ -3332,77 +3902,10 @@ public with sharing class AdvisorCockpitService {
 
   // ── Scope ─────────────────────────────────────────────────────────────────
 
+  /** Households in scope. The book itself is resolved in AdvisorCockpitScope. */
   @TestVisible
   private static Set<Id> householdsInScope(String scope, Id ownerId) {
-    Map<Id, Account> owned = new Map<Id, Account>(
-      [
-        SELECT Id
-        FROM Account
-        WHERE RecordType.DeveloperName = :HOUSEHOLD_RT AND OwnerId = :ownerId
-        WITH USER_MODE
-      ]
-    );
-    Set<Id> result = new Set<Id>(owned.keySet());
-    if (!SCOPE_TEAM.equalsIgnoreCase(scope)) {
-      return result;
-    }
-
-    Set<Id> teamAccountIds = new Set<Id>();
-    for (AccountTeamMember atm : [
-      SELECT AccountId
-      FROM AccountTeamMember
-      WHERE UserId = :ownerId
-      WITH USER_MODE
-    ]) {
-      teamAccountIds.add(atm.AccountId);
-    }
-    if (teamAccountIds.isEmpty()) {
-      return result;
-    }
-
-    for (Account a : [
-      SELECT Id
-      FROM Account
-      WHERE Id IN :teamAccountIds AND RecordType.DeveloperName = :HOUSEHOLD_RT
-      WITH USER_MODE
-    ]) {
-      result.add(a.Id);
-    }
-
-    Set<Id> linked = new Set<Id>();
-    for (Account a : [
-      SELECT RelatedHouseholdAccount__c
-      FROM Account
-      WHERE Id IN :teamAccountIds AND RelatedHouseholdAccount__c != NULL
-      WITH USER_MODE
-    ]) {
-      Id hhId = toAccountId(a.RelatedHouseholdAccount__c);
-      if (hhId != null) {
-        linked.add(hhId);
-      }
-    }
-    if (!linked.isEmpty()) {
-      for (Account a : [
-        SELECT Id
-        FROM Account
-        WHERE Id IN :linked AND RecordType.DeveloperName = :HOUSEHOLD_RT
-        WITH USER_MODE
-      ]) {
-        result.add(a.Id);
-      }
-    }
-    for (AccountContactRelation acr : [
-      SELECT AccountId
-      FROM AccountContactRelation
-      WHERE
-        FinServ__PrimaryGroup__c = TRUE
-        AND Contact.AccountId IN :teamAccountIds
-        AND Account.RecordType.DeveloperName = :HOUSEHOLD_RT
-      WITH USER_MODE
-    ]) {
-      result.add(acr.AccountId);
-    }
-    return result;
+    return AdvisorCockpitScope.of(scope, ownerId).householdIds();
   }
 
   // ── Contact recency ───────────────────────────────────────────────────────
@@ -3447,82 +3950,212 @@ public with sharing class AdvisorCockpitService {
    */
   @TestVisible
   private static Map<Id, LastContact> lastContactByHousehold(
+    Set<Id> requestedIds
+  ) {
+    return cachedContacts(requestedIds, AdvisorCockpitCache.SCOPE_HOUSEHOLD);
+  }
+
+  /**
+   * Last contact per Person or Business Account, on the account itself, with the same
+   * contact definition and per-type split as the household rollup. Cached separately
+   * from households, because the same Id means something different in each.
+   */
+  @TestVisible
+  private static Map<Id, LastContact> lastContactByAccount(Set<Id> accountIds) {
+    return cachedContacts(accountIds, AdvisorCockpitCache.SCOPE_ACCOUNT);
+  }
+
+  /**
+   * Serves cached entries as they are and computes only the rest. Households and
+   * accounts are independent in this rollup. See AdvisorCockpitCache for invalidation.
+   */
+  private static Map<Id, LastContact> cachedContacts(
+    Set<Id> requestedIds,
+    String cacheScope
+  ) {
+    Map<Id, LastContact> latest = new Map<Id, LastContact>();
+    if (requestedIds == null || requestedIds.isEmpty()) {
+      return latest;
+    }
+    Set<Id> missing = new Set<Id>(requestedIds);
+    Map<Id, AdvisorCockpitCache.Entry> cached = AdvisorCockpitCache.lastContacts(
+      requestedIds,
+      cacheScope
+    );
+    for (Id key : cached.keySet()) {
+      LastContact c = contactFromEntry(cached.get(key));
+      if (c != null) {
+        latest.put(key, c);
+      }
+    }
+    missing.removeAll(cached.keySet());
+    if (missing.isEmpty()) {
+      return latest;
+    }
+    Map<Id, LastContact> computed = cacheScope ==
+      AdvisorCockpitCache.SCOPE_HOUSEHOLD
+      ? computeLastContacts(missing)
+      : contactsByParent(missing);
+    latest.putAll(computed);
+    Map<Id, AdvisorCockpitCache.Entry> toCache = new Map<Id, AdvisorCockpitCache.Entry>();
+    for (Id key : computed.keySet()) {
+      toCache.put(key, computed.get(key).toEntry());
+    }
+    AdvisorCockpitCache.putLastContacts(missing, toCache, cacheScope);
+    return latest;
+  }
+
+  /** The uncached household rollup: every household's own and its members' contact. */
+  private static Map<Id, LastContact> computeLastContacts(
     Set<Id> householdIds
   ) {
     Map<Id, LastContact> latest = new Map<Id, LastContact>();
-    if (householdIds == null || householdIds.isEmpty()) {
-      return latest;
-    }
     Map<Id, Set<Id>> memberToHouseholds = memberMap(householdIds);
 
     Set<Id> parents = new Set<Id>(householdIds);
     parents.addAll(memberToHouseholds.keySet());
 
-    // ActivityHistories merges Task and Event and reaches archived rows. The
-    // ActivityDate <= TODAY filter is load-bearing: the org holds 319 closed Tasks dated
-    // in the future, and without it a booked meeting makes a neglected household look
-    // freshly contacted.
-    for (List<Id> chunk : chunked(parents, PARENT_CHUNK)) {
-      for (Account a : [
-        SELECT
-          Id,
-          (
-            SELECT ActivityDate, Subject
-            FROM ActivityHistories
-            WHERE ActivityDate <= TODAY
-            ORDER BY ActivityDate DESC
-            LIMIT 1
-          )
-        FROM Account
-        WHERE Id IN :chunk
-        WITH USER_MODE
-      ]) {
-        if (a.ActivityHistories == null || a.ActivityHistories.isEmpty()) {
+    Map<Id, LastContact> byParent = contactsByParent(parents);
+    for (Id parentId : byParent.keySet()) {
+      // Self-attribution always counts and is additive: a household that also appears
+      // as a member of another must never lose its own activity.
+      Set<Id> targets = new Set<Id>();
+      if (householdIds.contains(parentId)) {
+        targets.add(parentId);
+      }
+      if (memberToHouseholds.containsKey(parentId)) {
+        targets.addAll(memberToHouseholds.get(parentId));
+      }
+      for (Id hhId : targets) {
+        if (!householdIds.contains(hhId)) {
           continue;
         }
-        Date d = a.ActivityHistories[0].ActivityDate;
-        if (d == null) {
-          continue;
+        LastContact current = latest.get(hhId);
+        if (current == null) {
+          current = new LastContact(null, null);
+          latest.put(hhId, current);
         }
-        String subject = a.ActivityHistories[0].Subject;
-        // Self-attribution always counts and is additive: a household that also appears
-        // as a member of another must never lose its own activity.
-        Set<Id> targets = new Set<Id>();
-        if (householdIds.contains(a.Id)) {
-          targets.add(a.Id);
-        }
-        if (memberToHouseholds.containsKey(a.Id)) {
-          targets.addAll(memberToHouseholds.get(a.Id));
-        }
-        for (Id hhId : targets) {
-          if (!householdIds.contains(hhId)) {
-            continue;
-          }
-          LastContact current = latest.get(hhId);
-          if (current == null || d > current.activityDate) {
-            latest.put(hhId, new LastContact(d, subject));
-          }
-        }
+        current.mergeFrom(byParent.get(parentId));
       }
     }
     return latest;
   }
 
-  private static List<WatchRow> householdRows(
-    Set<Id> hhIds,
-    Map<Id, LastContact> recency,
-    Map<Id, MandateRollup> mandates
-  ) {
-    List<WatchRow> rows = new List<WatchRow>();
-    for (Account a : [
-      SELECT Id, Name, Type, Next_Portfolio_Review_Date__c
-      FROM Account
-      WHERE Id IN :hhIds
-      WITH USER_MODE
-    ]) {
-      rows.add(new WatchRow(a, recency.get(a.Id), mandates.get(a.Id)));
+  /**
+   * Contact per account, on the account alone. Two reads, because neither alone is enough:
+   *
+   *   1. The latest contact of any type, via ActivityHistories — the only read that
+   *      reaches archived rows, so "never" really means never. Plain tasks are excluded
+   *      unless their Type says call or email: a "GDPR consent" task is not a client
+   *      conversation. The ActivityDate <= TODAY filter is load-bearing: the org holds
+   *      319 closed Tasks dated in the future.
+   *   2. The latest call, email and event inside the last 365 days, from Task and Event,
+   *      which still hold every row that young. This is what the type split and the
+   *      "no call in 6 months" filter read.
+   *
+   * Only accounts with a contact are in the result; absent reads as never contacted.
+   */
+  @TestVisible
+  private static Map<Id, LastContact> contactsByParent(Set<Id> parents) {
+    Map<Id, LastContact> out = new Map<Id, LastContact>();
+    if (parents == null || parents.isEmpty()) {
+      return out;
     }
-    return rows;
+    Set<String> typed = new Set<String>(CALL_TYPES);
+    typed.addAll(EMAIL_TYPES);
+    Map<Id, AdvisorCockpitActivity.Item> latest = AdvisorCockpitActivity.latestContact(
+      parents,
+      typed
+    );
+    for (Id parentId : latest.keySet()) {
+      AdvisorCockpitActivity.Item h = latest.get(parentId);
+      if (h.activityDate == null) {
+        continue;
+      }
+      LastContact c = new LastContact(h.activityDate, h.subject);
+      c.kind = contactKind(h.isTask, h.activitySubtype, h.activityType);
+      out.put(parentId, c);
+    }
+
+    Date since = Date.today().addDays(-TYPE_WINDOW_DAYS);
+    for (Task t : [
+      SELECT AccountId, TaskSubtype, Type, ActivityDate, Subject
+      FROM Task
+      WHERE
+        AccountId IN :parents
+        AND IsClosed = TRUE
+        AND ActivityDate >= :since
+        AND ActivityDate <= TODAY
+        AND (TaskSubtype != 'Task'
+        OR Type IN :typed)
+      WITH USER_MODE
+      LIMIT 20000
+    ]) {
+      noteTyped(
+        out,
+        t.AccountId,
+        contactKind(true, t.TaskSubtype, t.Type),
+        t.ActivityDate,
+        t.Subject
+      );
+    }
+    for (Event e : [
+      SELECT AccountId, ActivityDate, Subject
+      FROM Event
+      WHERE
+        AccountId IN :parents
+        AND ActivityDate >= :since
+        AND ActivityDate <= TODAY
+      WITH USER_MODE
+      LIMIT 20000
+    ]) {
+      noteTyped(out, e.AccountId, CONTACT_EVENT, e.ActivityDate, e.Subject);
+    }
+    return out;
+  }
+
+  private static void noteTyped(
+    Map<Id, LastContact> out,
+    Id accountId,
+    String kind,
+    Date d,
+    String subject
+  ) {
+    if (accountId == null || d == null) {
+      return;
+    }
+    LastContact c = out.get(accountId);
+    if (c == null) {
+      // ActivityHistories and Task.AccountId can disagree on an edge case; a dated
+      // contact inside the window always means "contacted".
+      c = new LastContact(d, subject);
+      c.kind = kind;
+      out.put(accountId, c);
+    }
+    c.noteType(kind, d);
+  }
+
+  /** call, email, event or other, from an activity's task flag, subtype and Type. */
+  @TestVisible
+  private static String contactKind(
+    Boolean isTask,
+    String subtype,
+    String type
+  ) {
+    if (isTask == false) {
+      return CONTACT_EVENT;
+    }
+    if ('Call'.equalsIgnoreCase(subtype) || CALL_TYPES.contains(type)) {
+      return CONTACT_CALL;
+    }
+    if (
+      'Email'.equalsIgnoreCase(subtype) ||
+      'ListEmail'.equalsIgnoreCase(subtype) ||
+      EMAIL_TYPES.contains(type)
+    ) {
+      return CONTACT_EMAIL;
+    }
+    return CONTACT_OTHER;
   }
 
   // ── Small helpers ─────────────────────────────────────────────────────────
@@ -3550,14 +4183,6 @@ public with sharing class AdvisorCockpitService {
     }
     if (!current.isEmpty()) {
       out.add(current);
-    }
-    return out;
-  }
-
-  private static List<WatchRow> firstN(List<WatchRow> rows, Integer size) {
-    List<WatchRow> out = new List<WatchRow>();
-    for (Integer i = 0; i < size && i < rows.size(); i++) {
-      out.add(rows[i]);
     }
     return out;
   }
@@ -3591,17 +4216,60 @@ public with sharing class AdvisorCockpitService {
   }
 
   /** Which recency cohort a staleness in days falls into. */
+  @TestVisible
   private static String cohortFor(Integer days) {
     if (days == null) {
       return COHORT_NEVER;
     }
-    if (days > 730) {
-      return COHORT_OVER_2Y;
-    }
     if (days > 365) {
-      return COHORT_1_2Y;
+      return COHORT_OVER_12M;
     }
-    return days > 180 ? COHORT_6_12M : COHORT_RECENT;
+    if (days > 180) {
+      return COHORT_6_12M;
+    }
+    return days > 90 ? COHORT_3_6M : COHORT_RECENT;
+  }
+
+  /**
+   * Whether a customer row passes a recency filter. `nc6m` keeps rows not contacted in
+   * 6 months, never contacted included; `nc6m|call` asks the same of calls alone. Only
+   * households and accounts are customers: leads and opportunities always pass, so the
+   * filter never quietly empties the rest of the list.
+   */
+  @TestVisible
+  private static Boolean passesRecency(UnifiedRow r, String filter) {
+    if (String.isBlank(filter)) {
+      return true;
+    }
+    String key = filter.substringBefore('|').trim().toLowerCase();
+    if (!RECENCY_DAYS.containsKey(key)) {
+      // A plain cohort key, as the older filter sent: exact match.
+      return key.equalsIgnoreCase(r.cohort);
+    }
+    if (!isCustomer(r.recordType)) {
+      return true;
+    }
+    String type = filter.contains('|') ? filter.substringAfter('|').trim() : '';
+    Integer days = r.daysSince(type);
+    return days == null || days > RECENCY_DAYS.get(key);
+  }
+
+  private static Boolean isCustomer(String recordType) {
+    return recordType == TYPE_HOUSEHOLD ||
+      recordType == TYPE_PERSON ||
+      recordType == TYPE_BUSINESS;
+  }
+
+  /** Copies a contact's date, type and per-type days onto a list row. */
+  private static void applyContact(UnifiedRow r, LastContact lc) {
+    r.attentionDays = lc == null ? null : lc.daysSince(null);
+    r.lastActivity = lc == null ? null : lc.subject;
+    r.lastContactKind = lc == null ? null : lc.kind;
+    r.lastCallDays = lc == null ? null : lc.daysSince(CONTACT_CALL);
+    r.lastEmailDays = lc == null ? null : lc.daysSince(CONTACT_EMAIL);
+    r.lastEventDays = lc == null ? null : lc.daysSince(CONTACT_EVENT);
+    r.cohort = cohortFor(r.attentionDays);
+    r.attentionVariant = statusFor(r.attentionDays);
   }
 
   private static String statusFor(Integer days) {
@@ -3616,15 +4284,102 @@ public with sharing class AdvisorCockpitService {
 
   // ── DTOs ──────────────────────────────────────────────────────────────────
 
-  /** Latest past activity on a household, with the subject so the UI can name it. */
+  /**
+   * Latest contact on a household or account: when, what it was called, and which type.
+   * Plus the latest call, email and event inside the last 365 days, null when that type
+   * was not used in the window.
+   */
+  @TestVisible
   private class LastContact {
     public Date activityDate;
     public String subject;
+    /** call, email, event or other. */
+    public String kind;
+    public Date lastCall;
+    public Date lastEmail;
+    public Date lastEvent;
 
     public LastContact(Date activityDate, String subject) {
       this.activityDate = activityDate;
       this.subject = subject;
     }
+
+    /** Record one typed contact inside the window, keeping the latest per type. */
+    public void noteType(String type, Date d) {
+      if (type == CONTACT_CALL) {
+        this.lastCall = later(this.lastCall, d);
+      } else if (type == CONTACT_EMAIL) {
+        this.lastEmail = later(this.lastEmail, d);
+      } else if (type == CONTACT_EVENT) {
+        this.lastEvent = later(this.lastEvent, d);
+      }
+    }
+
+    /** Fold another account's contact into this one: the latest of everything wins. */
+    public void mergeFrom(LastContact o) {
+      if (o == null) {
+        return;
+      }
+      if (
+        o.activityDate != null &&
+        (this.activityDate == null ||
+        o.activityDate > this.activityDate)
+      ) {
+        this.activityDate = o.activityDate;
+        this.subject = o.subject;
+        this.kind = o.kind;
+      }
+      this.lastCall = later(this.lastCall, o.lastCall);
+      this.lastEmail = later(this.lastEmail, o.lastEmail);
+      this.lastEvent = later(this.lastEvent, o.lastEvent);
+    }
+
+    /** Days since the latest contact of a type (blank or `any` for every type). */
+    public Integer daysSince(String type) {
+      Date d = String.isBlank(type) || type == 'any'
+        ? this.activityDate
+        : type == CONTACT_CALL
+            ? this.lastCall
+            : type == CONTACT_EMAIL
+                ? this.lastEmail
+                : type == CONTACT_EVENT ? this.lastEvent : this.activityDate;
+      return d == null ? null : d.daysBetween(Date.today());
+    }
+
+    /** This contact as a session-cache entry; the reverse of `contactFromEntry`. */
+    public AdvisorCockpitCache.Entry toEntry() {
+      AdvisorCockpitCache.Entry e = new AdvisorCockpitCache.Entry(
+        this.activityDate,
+        this.subject
+      );
+      e.kind = this.kind;
+      e.lastCall = this.lastCall;
+      e.lastEmail = this.lastEmail;
+      e.lastEvent = this.lastEvent;
+      return e;
+    }
+  }
+
+  private static LastContact contactFromEntry(AdvisorCockpitCache.Entry e) {
+    if (e == null || e.activityDate == null) {
+      return null;
+    }
+    LastContact c = new LastContact(e.activityDate, e.subject);
+    c.kind = e.kind;
+    c.lastCall = e.lastCall;
+    c.lastEmail = e.lastEmail;
+    c.lastEvent = e.lastEvent;
+    return c;
+  }
+
+  private static Date later(Date a, Date b) {
+    if (a == null) {
+      return b;
+    }
+    if (b == null) {
+      return a;
+    }
+    return a > b ? a : b;
   }
 
   public class MandateRollup {
@@ -3633,6 +4388,7 @@ public with sharing class AdvisorCockpitService {
     @AuraEnabled
     public Decimal value = 0;
 
+    /** Counts one more record and adds its amount, if it has one. */
     public void add(Decimal amount) {
       this.count++;
       if (amount != null) {
@@ -3660,6 +4416,9 @@ public with sharing class AdvisorCockpitService {
     public Integer shown;
     @AuraEnabled
     public List<CohortCount> cohorts;
+    /** Customers left by each recency choice: '' (all), nc3m, nc6m, nc12m. */
+    @AuraEnabled
+    public List<CohortCount> recency;
   }
 
   public class CohortCount {
@@ -3667,6 +4426,26 @@ public with sharing class AdvisorCockpitService {
     public String key;
     @AuraEnabled
     public Integer count;
+
+    public CohortCount() {
+      this.count = 0;
+    }
+
+    public CohortCount(String key, Integer count) {
+      this.key = key;
+      this.count = count;
+    }
+  }
+
+  /** A record's annual review expiry: days left (negative once expired), and whose. */
+  private class Review {
+    public Integer days;
+    public String source;
+
+    public Review(Integer days, String source) {
+      this.days = days;
+      this.source = source;
+    }
   }
 
   /** Worst-first across all three types: nothing-ever-recorded, then longest waiting. */
@@ -3695,13 +4474,80 @@ public with sharing class AdvisorCockpitService {
     public Decimal value;
     @AuraEnabled
     public String attentionLabel;
-    /** The name of the last logged activity, for the ranked table's column. */
+    /** The subject of the last logged activity, for the household list's tooltip. */
     @AuraEnabled
     public String lastActivity;
     @AuraEnabled
     public String attentionVariant;
     @AuraEnabled
     public Decimal amount;
+    /** In the team scopes: `owner` or `team`. Null in Mine, where everything is owned. */
+    @AuraEnabled
+    public String relation;
+    /** The relation badge text: "Owner", or "Team · Advisor". */
+    @AuraEnabled
+    public String relationLabel;
+    /** Opportunities only: the stage, its probability and how long it has sat there. */
+    @AuraEnabled
+    public String stage;
+    @AuraEnabled
+    public Decimal probability;
+    @AuraEnabled
+    public Integer daysInStage;
+    @AuraEnabled
+    public Date closeDate;
+    /** Customers: the type of the last contact — call, email, event or other. */
+    @AuraEnabled
+    public String lastContactKind;
+    /** Customers: days since the last call, email and event; null if none in 365 days. */
+    @AuraEnabled
+    public Integer lastCallDays;
+    @AuraEnabled
+    public Integer lastEmailDays;
+    @AuraEnabled
+    public Integer lastEventDays;
+    /**
+     * Customers: days until the annual review documentation expires (Doc_Expires_In__c),
+     * negative once expired; for a household, the soonest across it and its members.
+     * Null when no review is recorded.
+     */
+    @AuraEnabled
+    public Integer reviewDays;
+    @AuraEnabled
+    public Date reviewDate;
+    /** For a household, whose expiry it is when it is a member's. */
+    @AuraEnabled
+    public String reviewSource;
+    /** Person Accounts: the birthdate, and days until the next birthday. */
+    @AuraEnabled
+    public Date birthdate;
+    @AuraEnabled
+    public Integer birthdayInDays;
+    @AuraEnabled
+    public Integer turningAge;
+    /** Person and Business Accounts: customer, prospect or other, from Account.Type. */
+    @AuraEnabled
+    public String segment;
+
+    /** Copies the owner or team relation onto the row, for its badge. */
+    public void applyRelation(AdvisorCockpitScope.Relation rel) {
+      this.relation = rel?.kind;
+      this.relationLabel = rel?.label;
+    }
+
+    /** Days since the last contact of a type; blank for any type. */
+    public Integer daysSince(String type) {
+      if (String.isBlank(type) || type == 'any') {
+        return this.attentionDays;
+      }
+      if (type == CONTACT_CALL) {
+        return this.lastCallDays;
+      }
+      if (type == CONTACT_EMAIL) {
+        return this.lastEmailDays;
+      }
+      return type == CONTACT_EVENT ? this.lastEventDays : this.attentionDays;
+    }
 
     /** Stalest cohort first; within a cohort, the most valuable first. */
     public Integer compareTo(Object other) {
@@ -3734,6 +4580,9 @@ public with sharing class AdvisorCockpitService {
   }
 
   public class QueueGroup {
+    /** The record type every item in the group shares, so the UI can colour by type. */
+    @AuraEnabled
+    public String recordType;
     @AuraEnabled
     public String title;
     @AuraEnabled
@@ -3761,6 +4610,94 @@ public with sharing class AdvisorCockpitService {
     public Integer ageDays;
     @AuraEnabled
     public Decimal value;
+    /** A status that overrides the type's default badge, e.g. `review`. */
+    @AuraEnabled
+    public String status;
+    /** `owner` or `team`. Null for tasks, which follow their assignee instead. */
+    @AuraEnabled
+    public String relation;
+    @AuraEnabled
+    public String relationLabel;
+    /** Annual review items: days until the documentation expires, negative if expired. */
+    @AuraEnabled
+    public Integer reviewDays;
+
+    /** Copies the owner or team relation onto the item, for its badge. */
+    public void applyRelation(AdvisorCockpitScope.Relation rel) {
+      this.relation = rel?.kind;
+      this.relationLabel = rel?.label;
+    }
+  }
+
+  public class Birthdays {
+    /** How many days ahead the list looks. */
+    @AuraEnabled
+    public Integer days;
+    @AuraEnabled
+    public List<BirthdayRow> rows;
+    /** Birthdates on 1 January left out as year-only placeholders. */
+    @AuraEnabled
+    public Integer placeholderCount;
+  }
+
+  /** One upcoming birthday, soonest first; on the same day, by name. */
+  public class BirthdayRow implements Comparable {
+    @AuraEnabled
+    public String id;
+    @AuraEnabled
+    public String name;
+    @AuraEnabled
+    public Date birthdate;
+    @AuraEnabled
+    public Date nextBirthday;
+    @AuraEnabled
+    public Integer inDays;
+    @AuraEnabled
+    public Integer turningAge;
+    /** 30, 40, 50 …: the birthdays worth more than a message. */
+    @AuraEnabled
+    public Boolean roundAge;
+    @AuraEnabled
+    public String householdName;
+    @AuraEnabled
+    public String relation;
+    @AuraEnabled
+    public String relationLabel;
+
+    /** Soonest birthday first; same day, by name. */
+    public Integer compareTo(Object other) {
+      BirthdayRow o = (BirthdayRow) other;
+      if (this.inDays != o.inDays) {
+        return this.inDays < o.inDays ? -1 : 1;
+      }
+      return compareNames(this.name, o.name);
+    }
+  }
+
+  /** An annual review to sort: soonest expiry first, then the most valuable. */
+  private class ReviewItem implements Comparable {
+    public Account account;
+    public Review review;
+
+    public ReviewItem(Account account, Review review) {
+      this.account = account;
+      this.review = review;
+    }
+
+    /** Soonest expiry first, then the most valuable. */
+    public Integer compareTo(Object other) {
+      ReviewItem o = (ReviewItem) other;
+      if (this.review.days != o.review.days) {
+        return this.review.days < o.review.days ? -1 : 1;
+      }
+      Decimal a = this.account.FF_AllAssetsTotalHH__c == null
+        ? -1
+        : this.account.FF_AllAssetsTotalHH__c;
+      Decimal b = o.account.FF_AllAssetsTotalHH__c == null
+        ? -1
+        : o.account.FF_AllAssetsTotalHH__c;
+      return a == b ? 0 : (a > b ? -1 : 1);
+    }
   }
 
   /**
@@ -3920,6 +4857,33 @@ public with sharing class AdvisorCockpitService {
     public Integer overdueTasks;
     @AuraEnabled
     public Integer mandatesPastClose;
+    /** Person and Business Accounts in scope, for the Overview tab count. */
+    @AuraEnabled
+    public Integer accountCount;
+    /** Households with a call, an email and an event in the last 3 months. */
+    @AuraEnabled
+    public Integer calledThisQuarter;
+    @AuraEnabled
+    public Integer emailedThisQuarter;
+    @AuraEnabled
+    public Integer metThisQuarter;
+    /** The book by type and relation, for the page header. */
+    @AuraEnabled
+    public Integer householdsOwned;
+    @AuraEnabled
+    public Integer householdsTeam;
+    @AuraEnabled
+    public Integer personsOwned;
+    @AuraEnabled
+    public Integer personsTeam;
+    @AuraEnabled
+    public Integer businessesOwned;
+    @AuraEnabled
+    public Integer businessesTeam;
+  }
+
+  private static Boolean withinQuarter(Integer days) {
+    return days != null && days <= 90;
   }
 
   public class Option {
@@ -3949,6 +4913,9 @@ public with sharing class AdvisorCockpitService {
 
   /** One household, typed per card. Values are raw; the client formats them. */
   public class HouseholdOverview {
+    /** Next portfolio review; advisors set it from Household 360 when it is blank. */
+    @AuraEnabled
+    public Date nextReviewDate;
     @AuraEnabled
     public String id;
     @AuraEnabled
@@ -3965,6 +4932,24 @@ public with sharing class AdvisorCockpitService {
     public Date lastContactDate;
     @AuraEnabled
     public String lastContactSubject;
+    /** call, email, event or other: what the last contact was. */
+    @AuraEnabled
+    public String lastContactKind;
+    /** The latest call, email and event in the last 365 days; null if none. */
+    @AuraEnabled
+    public Date lastCallDate;
+    @AuraEnabled
+    public Date lastEmailDate;
+    @AuraEnabled
+    public Date lastEventDate;
+    /** Annual review: days until the documentation expires, negative once expired. */
+    @AuraEnabled
+    public Integer reviewDays;
+    @AuraEnabled
+    public Date reviewDate;
+    /** The member whose expiry it is, when it is not the household's own. */
+    @AuraEnabled
+    public String reviewSource;
     @AuraEnabled
     public Integer daysSinceContact;
     /** never / critical / overdue / ok, on the same thresholds as every other view. */
@@ -4092,6 +5077,7 @@ public with sharing class AdvisorCockpitService {
     @AuraEnabled
     public String detail;
 
+    /** Newest first; undated entries last. */
     public Integer compareTo(Object other) {
       TimelineItem o = (TimelineItem) other;
       if (this.activityDate == o.activityDate) {
@@ -4107,60 +5093,80 @@ public with sharing class AdvisorCockpitService {
     }
   }
 
-  public class BoardData {
+  /** The Pipeline tab: open opportunities in stage columns. */
+  public class PipelineData {
     @AuraEnabled
-    public List<ProspectRow> prospects;
+    public List<PipelineStage> stages;
+    /** Open opportunities in scope, loaded or not. */
     @AuraEnabled
-    public List<WatchRow> households;
+    public Integer total;
+    /** Opportunities actually loaded into the columns. */
     @AuraEnabled
-    public List<MandateRow> mandates;
+    public Integer shown;
+    /** Amount across every open opportunity in scope, loaded or not. */
     @AuraEnabled
-    public Integer prospectTotal;
+    public Decimal totalAmount;
+    /** Amount × probability across every open opportunity in scope. */
     @AuraEnabled
-    public Integer householdTotal;
+    public Decimal weightedAmount;
     @AuraEnabled
-    public Integer mandateTotal;
-    @AuraEnabled
-    public Integer columnLimit;
+    public Integer limitSize;
   }
 
-  public class ProspectRow {
+  /** One stage column, ordered by the org's stage order, then by name. */
+  public class PipelineStage implements Comparable {
     @AuraEnabled
-    public String id;
+    public String key;
     @AuraEnabled
-    public String url;
+    public String label;
     @AuraEnabled
-    public String name;
+    public Integer sortOrder;
     @AuraEnabled
-    public String company;
+    public Integer count = 0;
     @AuraEnabled
-    public String status;
+    public Decimal amount = 0;
+    /** Amount × probability across the stage's deals. */
     @AuraEnabled
-    public String rating;
+    public Decimal weightedAmount = 0;
+    /** The deals shown in the column, capped; the totals cover every deal. */
     @AuraEnabled
-    public Integer daysOld;
-    @AuraEnabled
-    public Date lastActivity;
-    @AuraEnabled
-    public Integer daysSinceContact;
-    @AuraEnabled
-    public String contactStatus;
+    public List<MandateRow> cards = new List<MandateRow>();
 
-    public ProspectRow(Lead l) {
-      this.id = l.Id;
-      this.url = '/' + l.Id;
-      this.name = l.Name;
-      this.company = l.Company;
-      this.status = l.Status;
-      this.rating = l.Rating;
-      this.daysOld = l.CreatedDate == null
-        ? null
-        : l.CreatedDate.date().daysBetween(Date.today());
-      this.lastActivity = l.LastActivityDate;
-      this.daysSinceContact = l.LastActivityDate == null
-        ? null
-        : l.LastActivityDate.daysBetween(Date.today());
-      this.contactStatus = statusFor(this.daysSinceContact);
+    public PipelineStage(String key) {
+      this.key = key;
+      this.label = String.isBlank(key) ? 'No stage' : key;
+    }
+
+    /** Count one deal into the stage totals; returns its weighted amount. */
+    public Decimal tally(Decimal amt, Decimal probability) {
+      this.count++;
+      if (amt == null) {
+        return 0;
+      }
+      this.amount += amt;
+      Decimal weighted = probability == null ? 0 : amt * probability / 100;
+      this.weightedAmount += weighted;
+      return weighted;
+    }
+
+    /** A card for one of the largest deals; the totals come from tally(). */
+    public void add(MandateRow r) {
+      this.cards.add(r);
+    }
+
+    /** The org's stage order (OpportunityStage.SortOrder); unknown stages last, by name. */
+    public Integer compareTo(Object other) {
+      PipelineStage o = (PipelineStage) other;
+      if (this.sortOrder != o.sortOrder) {
+        if (this.sortOrder == null) {
+          return 1;
+        }
+        if (o.sortOrder == null) {
+          return -1;
+        }
+        return this.sortOrder < o.sortOrder ? -1 : 1;
+      }
+      return compareNames(this.label, o.label);
     }
   }
 
@@ -4183,6 +5189,14 @@ public with sharing class AdvisorCockpitService {
     public Date closeDate;
     @AuraEnabled
     public Integer daysToClose;
+    @AuraEnabled
+    public String relation;
+    @AuraEnabled
+    public String relationLabel;
+    @AuraEnabled
+    public Decimal probability;
+    @AuraEnabled
+    public Integer daysInStage;
 
     public MandateRow(Opportunity o) {
       this.id = o.Id;
@@ -4191,74 +5205,13 @@ public with sharing class AdvisorCockpitService {
       this.accountName = o.AccountId == null ? null : o.Account.Name;
       this.accountUrl = o.AccountId == null ? null : '/' + o.AccountId;
       this.stage = o.StageName;
+      this.probability = o.Probability;
+      this.daysInStage = o.LastStageChangeInDays;
       this.amount = o.Amount;
       this.closeDate = o.CloseDate;
       this.daysToClose = o.CloseDate == null
         ? null
         : Date.today().daysBetween(o.CloseDate);
-    }
-  }
-
-  /** Sorts worst-first: never contacted, then longest since contact. */
-  public class WatchRow implements Comparable {
-    @AuraEnabled
-    public String householdId;
-    @AuraEnabled
-    public String householdUrl;
-    @AuraEnabled
-    public String name;
-    @AuraEnabled
-    public Date lastContact;
-    @AuraEnabled
-    public String lastContactSubject;
-    @AuraEnabled
-    public String clientType;
-    @AuraEnabled
-    public Integer daysSinceContact;
-    @AuraEnabled
-    public Date nextPortfolioReview;
-    @AuraEnabled
-    public String status;
-    @AuraEnabled
-    public Integer mandateCount;
-    @AuraEnabled
-    public Decimal mandateValue;
-
-    public WatchRow(Account a, LastContact lc, MandateRollup mandates) {
-      Date lastContact = lc == null ? null : lc.activityDate;
-      this.householdId = a.Id;
-      this.householdUrl = '/' + a.Id;
-      this.name = a.Name;
-      this.lastContact = lastContact;
-      this.lastContactSubject = lc == null ? null : lc.subject;
-      // Type is the one household field with real variance (Prospect / Customer /
-      // Terminated). Segment__c is 93% a single value and clientContractStatus__c is
-      // effectively constant, so neither works as a tier badge.
-      this.clientType = a.Type;
-      this.nextPortfolioReview = a.Next_Portfolio_Review_Date__c;
-      this.daysSinceContact = lastContact == null
-        ? null
-        : lastContact.daysBetween(Date.today());
-      this.status = statusFor(this.daysSinceContact);
-      this.mandateCount = mandates == null ? 0 : mandates.count;
-      this.mandateValue = mandates == null ? 0 : mandates.value;
-    }
-
-    public Integer compareTo(Object other) {
-      WatchRow o = (WatchRow) other;
-      if (this.lastContact == null && o.lastContact == null) {
-        return compareNames(this.name, o.name);
-      }
-      if (this.lastContact == null) {
-        return -1;
-      }
-      if (o.lastContact == null) {
-        return 1;
-      }
-      if (this.lastContact == o.lastContact) {
-        return compareNames(this.name, o.name);
-      }
-      return this.lastContact < o.lastContact ? -1 : 1;
     }
   }
 }

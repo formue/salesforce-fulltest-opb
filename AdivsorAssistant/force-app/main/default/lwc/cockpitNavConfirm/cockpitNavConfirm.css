@@ -3,3 +3,8 @@
 :host {
   display: contents;
 }
+
+.c360-modal__remember {
+  display: block;
+  margin-top: var(--slds-g-spacing-4, 1rem);
+}

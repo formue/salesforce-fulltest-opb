@@ -1,0 +1,10 @@
+:host {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.c360-rowact {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--slds-g-spacing-1, 0.25rem);
+}

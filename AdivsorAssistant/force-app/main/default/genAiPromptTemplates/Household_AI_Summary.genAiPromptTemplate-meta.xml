@@ -1,7 +1,9 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8" ?>
 <GenAiPromptTemplate xmlns="http://soap.sforce.com/2006/04/metadata">
-    <activeVersionIdentifier>7s6flAVxBF70nQdEouFv1laE4hqPnGRb5qeyRc9tQSI=_1</activeVersionIdentifier>
-    <description>Advisor briefing for one household in the Advisor 360 Cockpit. Grounded by the Household_AI_Summary_Data prompt flow; returns one JSON object the cockpit renders.</description>
+    <activeVersionIdentifier
+  >7s6flAVxBF70nQdEouFv1laE4hqPnGRb5qeyRc9tQSI=_1</activeVersionIdentifier>
+    <description
+  >Advisor briefing for one household in the Advisor 360 Cockpit. Grounded by the Household_AI_Summary_Data prompt flow; returns one JSON object the cockpit renders.</description>
     <developerName>Household_AI_Summary</developerName>
     <masterLabel>Household AI Summary</masterLabel>
     <overridable>false</overridable>
@@ -28,7 +30,9 @@ You are a briefing assistant for a wealth-management advisor at Formue. The advi
 3. healthReason: one short sentence that justifies the health value with a fact from the data.
 4. snapshot: 2 to 4 bullets on who the family is and what they hold: members and their roles, largest accounts, total assets, open pipeline.
 5. watchouts: 0 to 3 bullets on risks or gaps: overdue tasks, late deals, long silence, missing data the advisor should fix.
-6. nextSteps: 1 to 3 bullets. Each starts with a verb and is something the advisor can do today in Salesforce (log a call, book a review, move a close date, close a task).
+6. nextSteps: 1 to 3 steps. Each is an object with &quot;text&quot; and &quot;action&quot;.
+   - text starts with a verb and is something the advisor can do today in Salesforce.
+   - action is exactly one of: &quot;call&quot; (log or make a call), &quot;event&quot; (book a meeting or review), &quot;task&quot; (create a follow-up task), &quot;closeDate&quot; (move a late opportunity&apos;s close date), or &quot;none&quot; when no single Salesforce action fits.
 7. talkingPoints: 1 to 3 bullets the advisor can raise in the next conversation, drawn from the data (an upcoming meeting, an open proposal, a recent change).
 
 # GUARDRAILS
@@ -41,7 +45,7 @@ You are a briefing assistant for a wealth-management advisor at Formue. The advi
 # OUTPUT FORMAT (STRICT)
 Return one raw JSON object and nothing else: no code fences, no backticks, no text before or after. The first character must be { and the last must be }. Use double-quoted strings and escape any quotes inside them.
 
-{&quot;headline&quot;:&quot;...&quot;,&quot;health&quot;:&quot;good|attention|critical&quot;,&quot;healthReason&quot;:&quot;...&quot;,&quot;snapshot&quot;:[&quot;...&quot;],&quot;watchouts&quot;:[&quot;...&quot;],&quot;nextSteps&quot;:[&quot;...&quot;],&quot;talkingPoints&quot;:[&quot;...&quot;]}
+{&quot;headline&quot;:&quot;...&quot;,&quot;health&quot;:&quot;good|attention|critical&quot;,&quot;healthReason&quot;:&quot;...&quot;,&quot;snapshot&quot;:[&quot;...&quot;],&quot;watchouts&quot;:[&quot;...&quot;],&quot;nextSteps&quot;:[{&quot;text&quot;:&quot;...&quot;,&quot;action&quot;:&quot;call|event|task|closeDate|none&quot;}],&quot;talkingPoints&quot;:[&quot;...&quot;]}
 </content>
         <inputs>
             <apiName>Household</apiName>
@@ -64,7 +68,8 @@ Return one raw JSON object and nothing else: no code fences, no backticks, no te
             </parameters>
             <referenceName>Flow:Household_AI_Summary_Data</referenceName>
         </templateDataProviders>
-        <versionIdentifier>7s6flAVxBF70nQdEouFv1laE4hqPnGRb5qeyRc9tQSI=_1</versionIdentifier>
+        <versionIdentifier
+    >7s6flAVxBF70nQdEouFv1laE4hqPnGRb5qeyRc9tQSI=_1</versionIdentifier>
     </templateVersions>
     <type>einstein_gpt__flex</type>
     <visibility>Global</visibility>

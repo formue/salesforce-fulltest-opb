@@ -3,18 +3,40 @@ import { refreshApex } from "@salesforce/apex";
 import { updateRecord } from "lightning/uiRecordApi";
 import { ShowToastEvent } from "lightning/platformShowToastEvent";
 import getHouseholdOverview from "@salesforce/apex/AdvisorCockpitService.getHouseholdOverview";
-import createTask from "@salesforce/apex/AdvisorCockpitService.createTask";
 import rescheduleEvent from "@salesforce/apex/AdvisorCockpitService.rescheduleEvent";
+import clearCache from "@salesforce/apex/AdvisorCockpitService.clearCache";
 import {
   contactHealth,
+  contactKind,
+  contactTypeParts,
   errorMessage,
   fmtDate,
   fmtDateTime,
   fmtMoney,
   fmtMoneyFull,
   fmtRelativeDays,
-  fmtRelativeDue
+  fmtRelativeDue,
+  foldState,
+  readCollapsed,
+  reviewInfo,
+  toneClass,
+  writeCollapsed
 } from "c/cockpitFormat";
+
+/** Folded buckets (focus, clients, work), kept across households and sessions. */
+const BUCKET_COLLAPSE_KEY = "c360.h360.collapsed";
+import CockpitActivityModal from "c/cockpitActivityModal";
+
+/** Whole days from a date (yyyy-mm-dd) to today; null without a date. */
+const daysAgo = (value) => {
+  if (!value) {
+    return null;
+  }
+  const then = new Date(`${String(value).substring(0, 10)}T00:00:00`);
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  return Math.round((now - then) / 86400000);
+};
 
 const MAX_NAMES = 3;
 
@@ -31,7 +53,7 @@ const LABELS = {
   more: "+{0} more",
   logCall: "Log call",
   newTask: "New task",
-  bookMeeting: "Book meeting",
+  bookMeeting: "New event",
   moreActions: "More actions",
   newOppMenu: "New opportunity",
   open: "Open household record",
@@ -43,10 +65,10 @@ const LABELS = {
   noPipeline: "None",
   opp: "opp",
   opps: "opps",
-  nextMeeting: "Next meeting",
+  nextMeeting: "Next event",
   noneBooked: "None booked",
   bucketFocus: "Focus",
-  bucketClients: "Clients & pipeline",
+  bucketClients: "Customers & pipeline",
   bucketWork: "Follow-up & activity",
   summarySep: " · ",
   oneMember: "1 member",
@@ -61,7 +83,7 @@ const LABELS = {
   secAccounts: "Members & accounts",
   secOpps: "Open opportunities",
   secActivity: "Activity timeline",
-  secTasks: "Tasks & meetings",
+  secTasks: "Tasks & events",
   newShort: "New",
   viewAll: "View all ({0})",
   showFewer: "Show fewer",
@@ -84,8 +106,8 @@ const LABELS = {
   noTimeline: "No activity logged on the household or its members",
   timelineNote:
     "Latest across the household and its members, archived activity included.",
-  noTasks: "Nothing owed and no meetings booked",
-  meetingsTitle: "Upcoming meetings",
+  noTasks: "No open tasks and no events booked",
+  meetingsTitle: "Upcoming events",
   openTasks: "Open tasks",
   tasksHeading: "Open tasks ({0})",
   tasksHeadingOverdue: "Open tasks ({0}, {1} overdue)",
@@ -105,7 +127,7 @@ const LABELS = {
   nextTaskTitle: "{0} overdue",
   nextTaskBody: "Oldest first: “{0}”.",
   nextMeetingTitle: "Last contact {0}, and nothing is booked",
-  nextMeetingBody: "A review meeting keeps the relationship warm.",
+  nextMeetingBody: "A review event keeps the relationship warm.",
   nextClearTitle: "All caught up",
   nextClearBody: "Recent contact, no deal past its date and nothing overdue.",
   updateClose: "Update close date",
@@ -121,10 +143,49 @@ const LABELS = {
   saveDate: "Save",
   cancelDate: "Cancel",
   dueChanged: "Due date changed: {0}",
-  rescheduled: "Meeting rescheduled: {0}",
-  taskCreated: "Task created: {0}",
-  needDate: "Choose a date first."
+  rescheduled: "Event rescheduled: {0}",
+  taskSaved: "Task saved: {0}",
+  eventSaved: "Event saved: {0}",
+  needDate: "Choose a date first.",
+  figures: "Household figures",
+  nextReview: "Annual review",
+  bookReview: "Book annual review",
+  reviewSubject: "Annual review",
+  editTask: "Edit task: {0}",
+  editEvent: "Edit event: {0}",
+  bookReviewTitle: "Book the annual review as an event",
+  reviewNotRecorded: "Not recorded",
+  contactTypes: "Contact by type",
+  prepare: "Prepare",
+  prepareFor: "Prepare for “{0}”: open the AI briefing",
+  prepareNext: "Prepare for the next event: open the AI briefing",
+  noMembersBody:
+    "Members appear here once they are linked to the household in Salesforce.",
+  noOppsBody: "Start one when there is something to propose.",
+  noTasksBody: "Nothing open and nothing booked for this family.",
+  noTimelineBody: "Logging a call starts the history for every member.",
+  noTimelineMatch: "Nothing of that kind in the latest activity",
+  showAllActivity: "Show all activity",
+  timelineFilter: "Show in the timeline",
+  filterAll: "All ({0})",
+  filterCalls: "Calls ({0})",
+  filterEvents: "Events ({0})",
+  filterTasks: "Tasks ({0})",
+  filterOpps: "Opportunities ({0})"
 };
+
+/**
+ * Timeline filters, in a fixed order. Emails are logged as Tasks, so they sit under
+ * Tasks; a converted lead shows under All only.
+ */
+const TIMELINE_FILTERS = [
+  { key: "call", label: "filterCalls", kinds: ["call"] },
+  { key: "event", label: "filterEvents", kinds: ["meeting"] },
+  { key: "task", label: "filterTasks", kinds: ["task", "email"] },
+  { key: "opportunity", label: "filterOpps", kinds: ["opportunity"] }
+];
+const FILTER_BTN = "slds-button slds-button_neutral c360-h3-tlfilter__btn";
+const FILTER_BTN_ON = "slds-button slds-button_brand c360-h3-tlfilter__btn";
 
 /**
  * How many rows each section shows before "View all". Enough to answer "what is going
@@ -148,18 +209,37 @@ const NEXT_TONE = {
 /** A plain media block tinted by tone in CSS — the scoped notification renders flat grey. */
 const NEXT_BASE = "slds-media slds-media_center c360-h3-next";
 
-/** Standard object icons per activity kind, as on a record page's activity list. */
+/**
+ * Standard object icons per activity kind, as on a record page's activity list, and the
+ * record type each entry is — so it takes that type's colour, as in every tab. Calls and
+ * emails are Tasks underneath (orange); a meeting is an Event (pink).
+ */
 const KIND = {
-  call: { label: "Call", icon: "standard:log_a_call" },
-  meeting: { label: "Meeting", icon: "standard:event" },
-  email: { label: "Email", icon: "standard:email" },
-  task: { label: "Task", icon: "standard:task" },
-  opportunity: { label: "Opportunity", icon: "standard:opportunity" },
-  lead: { label: "Lead", icon: "standard:lead" }
+  call: { label: "Call", icon: "standard:log_a_call", type: "task" },
+  meeting: { label: "Event", icon: "standard:event", type: "event" },
+  email: { label: "Email", icon: "standard:email", type: "task" },
+  task: { label: "Task", icon: "standard:task", type: "task" },
+  opportunity: {
+    label: "Opportunity",
+    icon: "standard:opportunity",
+    type: "mandate"
+  },
+  lead: { label: "Lead", icon: "standard:lead", type: "prospect" }
 };
 
-const VALUE_CLASS = "slds-text-heading_small slds-truncate c360-h3-stat__value";
+/** The record type each header figure is about, for its colour bar. */
+const STAT_TYPE = {
+  contact: "household",
+  aum: "household",
+  pipeline: "mandate",
+  meeting: "event",
+  review: "household"
+};
+
+const VALUE_CLASS = "slds-truncate c360-h3-stat__value";
 const VALUE_ALERT = `${VALUE_CLASS} slds-text-color_error c360-h3-stat__value_critical`;
+
+/** Today as YYYY-MM-DD in the browser's own day, to compare with a Date field. */
 
 const fill = (template, value) => template.replace("{0}", String(value));
 const fill2 = (template, a, b) =>
@@ -185,7 +265,14 @@ const FRAMES_TO_WAIT = 10;
  * lands here too.
  */
 export default class CockpitHousehold360 extends LightningElement {
+  /** The household to show; this component loads its own data for it. */
   @api householdId;
+  /** In My team: `owner` or `team`, from the household's list row. */
+  @api relation;
+  /** "Owner", or "Team · Advisor". */
+  @api relationLabel;
+  /** Whose relation the header badge states: "You" or the advisor viewed as. */
+  @api relationPrefix;
 
   overview;
   error;
@@ -198,13 +285,18 @@ export default class CockpitHousehold360 extends LightningElement {
   /** Sections opened past their first few rows, per household: { accounts: true }. */
   expanded = {};
 
+  /**
+   * Buckets folded away: { clients: true }. Unlike `expanded`, this is a preference
+   * about the layout, so it holds from one household to the next.
+   */
+  bucketsCollapsed = readCollapsed(BUCKET_COLLAPSE_KEY);
+
   /** The one row whose date is being edited inline: { id, kind: task|event, value }. */
   dateEdit;
   dateSaving = false;
 
-  taskCreateOpen = false;
-  taskCreateSaving = false;
-  taskCreateError;
+  /** Timeline filter: `all`, or a TIMELINE_FILTERS key. Reset per household. */
+  timelineFilter = "all";
 
   @wire(getHouseholdOverview, { householdId: "$householdId" })
   wiredOverview(result) {
@@ -237,6 +329,7 @@ export default class CockpitHousehold360 extends LightningElement {
       this.taskError = undefined;
       this.dateEdit = undefined;
       this.expanded = {};
+      this.timelineFilter = "all";
     }
   }
 
@@ -318,7 +411,7 @@ export default class CockpitHousehold360 extends LightningElement {
     };
     const accounts = this.accountTable.length;
     const opps = (this.overview?.opportunities || []).length;
-    const activity = this.timelineItems.length;
+    const activity = this.filteredTimeline.length;
     const tasks = this.taskRows.length;
     const meetings = this.meetings.length;
     return {
@@ -332,6 +425,44 @@ export default class CockpitHousehold360 extends LightningElement {
         tasks + meetings
       )
     };
+  }
+
+  /** Open or folded, per bucket, with its toggle's aria-expanded and chevron. */
+  get buckets() {
+    const make = (key) => {
+      const fold = foldState(this.bucketsCollapsed, key);
+      return {
+        ...fold,
+        cssClass: fold.open ? "c360-bucket" : "c360-bucket c360-bucket_closed"
+      };
+    };
+    return {
+      focus: make("focus"),
+      clients: make("clients"),
+      work: make("work")
+    };
+  }
+
+  handleToggleBucket(event) {
+    const key = event.currentTarget.dataset.bucket;
+    if (!key) {
+      return;
+    }
+    this.bucketsCollapsed = {
+      ...this.bucketsCollapsed,
+      [key]: !this.bucketsCollapsed[key]
+    };
+    writeCollapsed(BUCKET_COLLAPSE_KEY, this.bucketsCollapsed);
+  }
+
+  /**
+   * Unfold a bucket so an action aimed inside it can land. Not remembered: the advisor
+   * folded it on purpose, and an action that needs it for a moment should not undo that.
+   */
+  openBucket(key) {
+    if (this.bucketsCollapsed[key]) {
+      this.bucketsCollapsed = { ...this.bucketsCollapsed, [key]: false };
+    }
   }
 
   handleToggleSection(event) {
@@ -455,20 +586,37 @@ export default class CockpitHousehold360 extends LightningElement {
     const never =
       o.daysSinceContact === null || o.daysSinceContact === undefined;
     const alert = o.contactStatus === "never" || o.contactStatus === "critical";
+    const kind = contactKind(o.lastContactKind);
     const contactHelp = never
       ? null
-      : [fmtDate(o.lastContactDate), o.lastContactSubject]
+      : [kind?.label, fmtDate(o.lastContactDate), o.lastContactSubject]
           .filter(Boolean)
           .join(" · ");
+    // One line per type under the figure: "Call 3 months ago · Event never · …".
+    const typeLine = contactTypeParts({
+      attentionDays: o.daysSinceContact,
+      lastCallDays: daysAgo(o.lastCallDate),
+      lastEmailDays: daysAgo(o.lastEmailDate),
+      lastEventDays: daysAgo(o.lastEventDate)
+    });
     const next = (o.events || [])[0];
     const count = o.openOppCount || 0;
     return [
       {
         key: "contact",
         label: LABELS.lastContact,
-        value: never ? LABELS.never : fmtRelativeDays(o.daysSinceContact),
+        value: never
+          ? LABELS.never
+          : kind
+            ? `${kind.label} · ${fmtRelativeDays(o.daysSinceContact)}`
+            : fmtRelativeDays(o.daysSinceContact),
         valueClass: alert ? VALUE_ALERT : VALUE_CLASS,
-        help: contactHelp
+        help: contactHelp,
+        icon: kind?.icon,
+        types: typeLine,
+        typesLabel: `${LABELS.contactTypes}: ${typeLine
+          .map((t) => t.text)
+          .join(", ")}`
       },
       {
         key: "aum",
@@ -491,9 +639,52 @@ export default class CockpitHousehold360 extends LightningElement {
         label: LABELS.nextMeeting,
         value: next ? fmtDateTime(next.startDateTime) : LABELS.noneBooked,
         valueClass: VALUE_CLASS,
-        help: next ? next.subject : null
-      }
-    ];
+        help: next ? next.subject : null,
+        actionLabel: next ? LABELS.prepare : null,
+        actionTitle: next ? fill(LABELS.prepareFor, next.subject) : null,
+        actionIcon: "utility:sparkles"
+      },
+      this.reviewStat
+    ].map((stat) => ({
+      ...stat,
+      cssClass: `c360-h3-stat ${toneClass(STAT_TYPE[stat.key])}`
+    }));
+  }
+
+  /**
+   * The annual review, read from Doc expires on the household or the soonest of its
+   * members — the date that blocks trading when it runs out. It is set by the annual
+   * review process, not here; the tile books the review instead.
+   */
+  get reviewStat() {
+    const o = this.overview || {};
+    const info = reviewInfo(o.reviewDays, o.reviewDate, o.reviewSource);
+    let value = LABELS.reviewNotRecorded;
+    let valueClass = `${VALUE_CLASS} slds-text-color_weak`;
+    if (info.recorded) {
+      value = `${info.dateText} · ${info.short}`;
+      valueClass = info.variant === "expired" ? VALUE_ALERT : VALUE_CLASS;
+    }
+    return {
+      key: "review",
+      label: LABELS.nextReview,
+      value,
+      valueClass,
+      help: info.title,
+      actionLabel: LABELS.bookReview,
+      actionTitle: LABELS.bookReviewTitle,
+      actionIcon: "utility:event"
+    };
+  }
+
+  /** A figure's small action: Prepare on the next event, Set date on the review. */
+  handleStatAction(event) {
+    const stat = event.currentTarget.dataset.stat;
+    if (stat === "meeting") {
+      this.prepareBriefing();
+    } else if (stat === "review") {
+      this.handleBookReview();
+    }
   }
 
   handleMenuSelect(event) {
@@ -599,6 +790,7 @@ export default class CockpitHousehold360 extends LightningElement {
     } else if (next.action === "opp") {
       this.openOpp(next.target, (card) => card.editCloseDate?.());
     } else if (next.action === "task") {
+      this.openBucket("work");
       const index = this.taskRows.findIndex((t) => t.id === next.target);
       if (index >= SECTION_ROWS.tasks) {
         this.expand("tasks");
@@ -608,6 +800,44 @@ export default class CockpitHousehold360 extends LightningElement {
         (box) => box.focus()
       );
     }
+  }
+
+  /**
+   * A button on one of the AI briefing's next steps. The model names the kind of action
+   * only, never a record: a close date goes to the most overdue deal, as "What to do
+   * next" does, and a task opens New task with the step's sentence as its subject.
+   */
+  handleStepAction(event) {
+    const { action, text } = event.detail || {};
+    if (action === "call") {
+      this.handleLogCall();
+    } else if (action === "event") {
+      this.handleBookMeeting();
+    } else if (action === "task") {
+      this.openTaskCreate(text);
+    } else if (action === "closeDate") {
+      const opps = this.overview?.opportunities || [];
+      const late = opps
+        .filter((p) => p.daysPastClose > 0)
+        .sort((a, b) => b.daysPastClose - a.daysPastClose)[0];
+      const target = late || opps[0];
+      if (target) {
+        this.openOpp(target.id, (card) => card.editCloseDate?.());
+      }
+    }
+  }
+
+  // ── Prepare for an event ──────────────────────────────────────────────────
+
+  /** Open the AI briefing for this family and bring it into view. */
+  prepareBriefing() {
+    this.openBucket("focus");
+    // whenRendered brings the card into view once the Focus bucket has rendered it.
+    this.whenRendered("c-cockpit-household-summary", (ai) => ai.prepare());
+  }
+
+  handlePrepare() {
+    this.prepareBriefing();
   }
 
   // ── Accounts ──────────────────────────────────────────────────────────────
@@ -685,6 +915,7 @@ export default class CockpitHousehold360 extends LightningElement {
 
   /** Bring one deal's card into view — opening the section if it is past the cap — and act on it. */
   openOpp(id, run) {
+    this.openBucket("clients");
     const opps = this.overview?.opportunities || [];
     if (opps.findIndex((p) => p.id === id) >= SECTION_ROWS.opps) {
       this.expand("opps");
@@ -710,21 +941,70 @@ export default class CockpitHousehold360 extends LightningElement {
       return {
         key: `${t.id || "t"}-${i}`,
         id: t.id,
+        kind: t.kind,
         title: t.title,
         kindLabel: kind.label,
         icon: kind.icon,
+        rowClass: `slds-item c360-h3-timeline__item ${toneClass(kind.type)}`,
         date: fmtDate(t.activityDate),
         meta: meta.join(" · ")
       };
     });
   }
 
+  get filteredTimeline() {
+    const f = TIMELINE_FILTERS.find((x) => x.key === this.timelineFilter);
+    return f
+      ? this.timelineItems.filter((t) => f.kinds.includes(t.kind))
+      : this.timelineItems;
+  }
+
   get visibleTimeline() {
-    return this.cap("activity", this.timelineItems);
+    return this.cap("activity", this.filteredTimeline);
   }
 
   get hasTimeline() {
-    return this.timelineItems.length > 0;
+    return this.filteredTimeline.length > 0;
+  }
+
+  get timelineFiltered() {
+    return this.timelineFilter !== "all";
+  }
+
+  /** Only kinds the timeline holds get a button, plus All; one kind needs no filter. */
+  get timelineFilters() {
+    const items = this.timelineItems;
+    const filters = TIMELINE_FILTERS.map((f) => ({
+      key: f.key,
+      count: items.filter((t) => f.kinds.includes(t.kind)).length,
+      label: LABELS[f.label]
+    })).filter((f) => f.count > 0 || f.key === this.timelineFilter);
+    return [
+      { key: "all", count: items.length, label: LABELS.filterAll },
+      ...filters
+    ].map((f) => {
+      const on = f.key === this.timelineFilter;
+      return {
+        key: f.key,
+        label: fill(f.label, f.count),
+        pressed: on ? "true" : "false",
+        cssClass: on ? FILTER_BTN_ON : FILTER_BTN
+      };
+    });
+  }
+
+  get showTimelineFilters() {
+    return this.timelineFilters.length > 2;
+  }
+
+  handleTimelineFilter(event) {
+    this.timelineFilter = event.currentTarget.dataset.filter || "all";
+    // A new filter starts short again, like a new household does.
+    this.expanded = { ...this.expanded, activity: false };
+  }
+
+  handleTimelineReset() {
+    this.timelineFilter = "all";
   }
 
   // ── Tasks & meetings ──────────────────────────────────────────────────────
@@ -737,6 +1017,8 @@ export default class CockpitHousehold360 extends LightningElement {
       when: fmtDateTime(e.startDateTime),
       where: [e.location, e.onName].filter(Boolean).join(" · "),
       editLabel: fill(LABELS.reschedule, e.subject),
+      editTitle: fill(LABELS.editEvent, e.subject),
+      prepareLabel: fill(LABELS.prepareFor, e.subject),
       ...this.editStateFor(e.id, "event")
     }));
   }
@@ -779,6 +1061,7 @@ export default class CockpitHousehold360 extends LightningElement {
         busy: !!this.completing[t.id],
         meta: [t.onName, t.ownerName].filter(Boolean).join(" · "),
         editLabel: fill(LABELS.changeDue, t.subject),
+        editTitle: fill(LABELS.editTask, t.subject),
         dueTitle: due.title
           ? `${due.title} · ${fill(LABELS.changeDue, t.subject)}`
           : fill(LABELS.changeDue, t.subject),
@@ -838,14 +1121,41 @@ export default class CockpitHousehold360 extends LightningElement {
     this.dispatchEvent(new CustomEvent("navrequest", { detail }));
   }
 
-  activity(objectApiName) {
-    this.navigate({
-      intent: "newActivity",
+  /**
+   * New or edited tasks and events open the standard Salesforce dialog over the cockpit.
+   * A new one starts linked to the household, with its members one tap away.
+   */
+  activity(objectApiName, defaults) {
+    return this.openActivity({
       objectApiName,
-      recordId: this.overview.id,
-      recordType: "household",
-      label: this.overview.name
+      defaults: { WhatId: this.overview.id, ...(defaults || {}) },
+      links: this.linkOptions,
+      contextLabel: this.overview.name
     });
+  }
+
+  openActivity(options) {
+    return CockpitActivityModal.openActivity(options).then((result) => {
+      if (!result || !result.saved) {
+        return undefined;
+      }
+      const label =
+        result.objectApiName === "Event" ? LABELS.eventSaved : LABELS.taskSaved;
+      this.toast(fill(label, result.subject || ""), "success");
+      return this.afterWrite();
+    });
+  }
+
+  /** A task's or event's subject opens it for editing, without leaving the cockpit. */
+  handleActivityEdit(event) {
+    const { id, kind, label } = event.currentTarget.dataset;
+    if (id) {
+      this.openActivity({
+        objectApiName: kind === "event" ? "Event" : "Task",
+        recordId: id,
+        contextLabel: label
+      });
+    }
   }
 
   get householdName() {
@@ -881,45 +1191,12 @@ export default class CockpitHousehold360 extends LightningElement {
   // ── New task ──────────────────────────────────────────────────────────────
 
   handleNewTask() {
-    this.taskCreateError = undefined;
-    this.taskCreateOpen = true;
+    this.openTaskCreate();
   }
 
-  handleTaskCreateClose() {
-    this.taskCreateOpen = false;
-    this.taskCreateError = undefined;
-    this.focusAction("newtask");
-  }
-
-  handleCreateTask(event) {
-    const detail = event.detail;
-    this.taskCreateSaving = true;
-    this.taskCreateError = undefined;
-    createTask(detail)
-      .then(() => {
-        this.taskCreateOpen = false;
-        this.toast(fill(LABELS.taskCreated, detail.subject), "success");
-        this.focusAction("newtask");
-        return this.afterWrite();
-      })
-      .catch((e) => {
-        // Keep the dialog and what was typed; say why inside it.
-        this.taskCreateError = errorMessage(e);
-      })
-      .finally(() => {
-        this.taskCreateSaving = false;
-      });
-  }
-
-  /** Return focus to the header button that opened a dialog. */
-  focusAction(id) {
-    // eslint-disable-next-line @lwc/lwc/no-async-operation
-    requestAnimationFrame(() => {
-      const button = this.template.querySelector(`[data-action="${id}"]`);
-      if (button) {
-        button.focus();
-      }
-    });
+  /** New task, optionally with a subject carried in from an AI next step. */
+  openTaskCreate(subject) {
+    return this.activity("Task", subject ? { Subject: subject } : undefined);
   }
 
   // ── Inline date edits ─────────────────────────────────────────────────────
@@ -1011,14 +1288,20 @@ export default class CockpitHousehold360 extends LightningElement {
     const write = isTask
       ? updateRecord({ fields: { Id: edit.id, ActivityDate: edit.value } })
       : rescheduleEvent({ eventId: edit.id, startDateTime: edit.value });
+    this.runDateWrite(
+      edit,
+      write,
+      fill(isTask ? LABELS.dueChanged : LABELS.rescheduled, subject)
+    );
+  }
+
+  runDateWrite(edit, write, message) {
     this.dateSaving = true;
     write
       .then(() => {
         this.dateEdit = undefined;
-        this.toast(
-          fill(isTask ? LABELS.dueChanged : LABELS.rescheduled, subject),
-          "success"
-        );
+        this.toast(message, "success");
+        this.focusEditButton(edit.id);
         return this.afterWrite();
       })
       .catch((e) => {
@@ -1033,6 +1316,14 @@ export default class CockpitHousehold360 extends LightningElement {
 
   handleBookMeeting() {
     this.activity("Event");
+  }
+
+  /** New event, prefilled as an Annual Review on the household. */
+  handleBookReview() {
+    this.activity("Event", {
+      Type: "Annual Review",
+      Subject: LABELS.reviewSubject
+    });
   }
 
   handleOpenHousehold() {
@@ -1102,9 +1393,18 @@ export default class CockpitHousehold360 extends LightningElement {
       });
   }
 
+  /**
+   * Record saves through LDS skip the Apex write methods, so the server's cached
+   * last-contact rollup is cleared first; otherwise the re-read would serve it stale.
+   */
   afterWrite() {
-    this.dispatchEvent(new CustomEvent("datachange"));
-    return this.refresh();
+    return Promise.resolve()
+      .then(() => clearCache())
+      .catch(() => undefined)
+      .then(() => {
+        this.dispatchEvent(new CustomEvent("datachange"));
+        return this.refresh();
+      });
   }
 
   toast(message, variant) {

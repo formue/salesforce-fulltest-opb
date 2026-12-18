@@ -1,0 +1,48 @@
+/* The blueprint's small size (300 × 200) is too big inside a card, so the drawing is kept
+   compact; 5rem has no sizing hook. */
+:host {
+  display: block;
+}
+
+.c360-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--slds-g-spacing-2, 0.5rem);
+  padding: var(--slds-g-spacing-4, 1rem) var(--slds-g-spacing-3, 0.75rem);
+  text-align: center;
+}
+
+.c360-empty_inline {
+  flex-direction: row;
+  justify-content: center;
+  text-align: left;
+}
+
+.c360-empty__svg {
+  width: 5rem;
+  height: auto;
+  flex: 0 0 auto;
+}
+
+.c360-empty__text {
+  display: flex;
+  flex-direction: column;
+  align-items: inherit;
+  gap: var(--slds-g-spacing-1, 0.25rem);
+}
+
+.c360-empty_inline .c360-empty__text {
+  align-items: flex-start;
+}
+
+.c360-empty__title {
+  margin: 0;
+  font-size: var(--slds-g-font-scale-1, 0.875rem);
+  font-weight: var(--slds-g-font-weight-7, 700);
+  color: var(--slds-g-color-on-surface-3, #181818);
+}
+
+.c360-empty__action {
+  margin-top: var(--slds-g-spacing-1, 0.25rem);
+}

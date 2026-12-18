@@ -1,0 +1,16 @@
+<template>
+  <!-- Placeholder rows shaped like the real ones, so the page does not jump when data
+       arrives. Hidden from screen readers; the host carries aria-busy and the label. -->
+  <div class={rootClass} aria-hidden="true">
+    <template for:each={items} for:item="n">
+      <div key={n} class="c360-skel__item">
+        <span class="c360-skel__icon"></span>
+        <span class="c360-skel__lines">
+          <span class="c360-skel__line c360-skel__line_title"></span>
+          <span class="c360-skel__line c360-skel__line_sub"></span>
+        </span>
+        <span class="c360-skel__line c360-skel__line_value"></span>
+      </div>
+    </template>
+  </div>
+</template>

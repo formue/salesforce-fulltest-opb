@@ -1,20 +1,46 @@
-/* Standard base components (search, combobox, button-style radio groups, button icon)
-   carry the controls. This file only frames the bar like the other cockpit panels and
-   lays the controls out in one wrapping row. */
+/* Standard SLDS tabs carry the views and base components carry the controls. This file
+   only frames the bar like the other cockpit panels: the tab row on top, then one
+   wrapping row of search and filters. */
 
 .c360-bar {
-  padding: var(--slds-g-spacing-3, 0.75rem) var(--slds-g-spacing-4, 1rem);
   border: var(--slds-g-sizing-border-1, 1px) solid
     var(--slds-g-color-border-1, #e5e5e5);
   border-radius: var(--slds-g-radius-border-3, 0.75rem);
   background: var(--slds-g-color-surface-container-1, #ffffff);
 }
 
+.c360-tabs {
+  padding: 0 var(--slds-g-spacing-4, 1rem);
+}
+
+/* The blueprint draws the tab links as anchors; these are buttons, so drop the button
+   chrome and keep the tab look. */
+.c360-tabs__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--slds-g-spacing-2, 0.5rem);
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.c360-tabs__count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Soft blue, never the accent "container" fill: in SLDS 2 that is dark, meant for white text. */
+.c360-tabs__item.slds-is-active .c360-tabs__count {
+  background: var(--slds-g-color-palette-blue-95, #eef4ff);
+  color: var(--slds-g-color-accent-1, #0176d3);
+}
+
 .c360-bar__row {
   display: flex;
   flex-wrap: wrap;
   gap: var(--slds-g-spacing-3, 0.75rem);
-  align-items: flex-end;
+  align-items: center;
+  padding: var(--slds-g-spacing-3, 0.75rem) var(--slds-g-spacing-4, 1rem);
 }
 
 /* 18rem and 12rem have no sizing hook; they keep the search usable when the row wraps. */
@@ -28,9 +54,7 @@
   min-width: 12rem;
 }
 
-.c360-bar__toggles {
-  display: flex;
-  gap: var(--slds-g-spacing-2, 0.5rem);
-  align-items: center;
-  flex-wrap: wrap;
+/* Wide enough for "My records + team"; 12rem has no sizing hook. */
+.c360-bar__book {
+  flex: 0 0 12rem;
 }

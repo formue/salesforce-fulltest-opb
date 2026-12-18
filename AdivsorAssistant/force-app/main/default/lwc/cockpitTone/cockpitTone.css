@@ -1,0 +1,107 @@
+/*
+ * One colour per record type, for every cockpit view. Imported with
+ * `@import 'c/cockpitTone';` so This week, Overview, Household 360, Pipeline and the side
+ * panel can never drift apart again (opportunities were blue in one tab, green in another).
+ *
+ * A `.c360-tone_<type>` class only sets five custom properties; each view decides where
+ * they go (a header tint, a badge, a bar). Custom properties inherit, so a tone set on a
+ * card reaches everything inside it, child components included.
+ *
+ *   --c360-tone-tint    softest fill: headers, badges
+ *   --c360-tone-soft    hover / selected fill
+ *   --c360-tone-edge    borders, the left bar on a badge
+ *   --c360-tone-strong  bars and accents
+ *   --c360-tone-ink     text on the tint (AA on tint)
+ *
+ * Red is deliberately absent: it means "something is wrong" (status), never a type.
+ * Every value is an SLDS 2 palette hook, which carries its own dark-mode value; the hex
+ * after each is only the documented light fallback.
+ */
+
+.c360-tone_household {
+  --c360-tone-tint: var(--slds-g-color-palette-blue-95, #eef4ff);
+  --c360-tone-soft: var(--slds-g-color-palette-blue-90, #d8e6fe);
+  --c360-tone-edge: var(--slds-g-color-palette-blue-80, #aacbff);
+  --c360-tone-strong: var(--slds-g-color-palette-blue-50, #0176d3);
+  --c360-tone-ink: var(--slds-g-color-palette-blue-30, #014486);
+}
+
+.c360-tone_person {
+  --c360-tone-tint: var(--slds-g-color-palette-indigo-95, #f1f3fb);
+  --c360-tone-soft: var(--slds-g-color-palette-indigo-90, #e0e5f8);
+  --c360-tone-edge: var(--slds-g-color-palette-indigo-80, #bec7f6);
+  --c360-tone-strong: var(--slds-g-color-palette-indigo-50, #5867e8);
+  --c360-tone-ink: var(--slds-g-color-palette-indigo-30, #2f2cb7);
+}
+
+.c360-tone_business {
+  --c360-tone-tint: var(--slds-g-color-palette-teal-95, #def9f3);
+  --c360-tone-soft: var(--slds-g-color-palette-teal-90, #acf3e4);
+  --c360-tone-edge: var(--slds-g-color-palette-teal-80, #04e1cb);
+  --c360-tone-strong: var(--slds-g-color-palette-teal-50, #0b827c);
+  --c360-tone-ink: var(--slds-g-color-palette-teal-30, #024d4c);
+}
+
+.c360-tone_prospect {
+  --c360-tone-tint: var(--slds-g-color-palette-purple-95, #f6f2fb);
+  --c360-tone-soft: var(--slds-g-color-palette-purple-90, #ece1f9);
+  --c360-tone-edge: var(--slds-g-color-palette-purple-80, #d7bff2);
+  --c360-tone-strong: var(--slds-g-color-palette-purple-50, #9050e9);
+  --c360-tone-ink: var(--slds-g-color-palette-purple-30, #5a1ba9);
+}
+
+.c360-tone_mandate {
+  --c360-tone-tint: var(--slds-g-color-palette-green-95, #ebf7e6);
+  --c360-tone-soft: var(--slds-g-color-palette-green-90, #cdefc4);
+  --c360-tone-edge: var(--slds-g-color-palette-green-80, #91db8b);
+  --c360-tone-strong: var(--slds-g-color-palette-green-50, #2e844a);
+  --c360-tone-ink: var(--slds-g-color-palette-green-30, #194e31);
+}
+
+.c360-tone_task {
+  --c360-tone-tint: var(--slds-g-color-palette-orange-95, #fff1ea);
+  --c360-tone-soft: var(--slds-g-color-palette-orange-90, #fedfd0);
+  --c360-tone-edge: var(--slds-g-color-palette-orange-80, #ffba90);
+  --c360-tone-strong: var(--slds-g-color-palette-orange-50, #a96404);
+  --c360-tone-ink: var(--slds-g-color-palette-orange-30, #5f3e02);
+}
+
+.c360-tone_event {
+  --c360-tone-tint: var(--slds-g-color-palette-pink-95, #fef0f3);
+  --c360-tone-soft: var(--slds-g-color-palette-pink-90, #fddde3);
+  --c360-tone-edge: var(--slds-g-color-palette-pink-80, #fdb6c5);
+  --c360-tone-strong: var(--slds-g-color-palette-pink-50, #e3066a);
+  --c360-tone-ink: var(--slds-g-color-palette-pink-30, #8a033e);
+}
+
+/* Mixed content (the activity timeline): no single type owns it. */
+.c360-tone_neutral {
+  --c360-tone-tint: var(--slds-g-color-palette-neutral-95, #f3f3f3);
+  --c360-tone-soft: var(--slds-g-color-palette-neutral-90, #e5e5e5);
+  --c360-tone-edge: var(--slds-g-color-palette-neutral-80, #c9c9c9);
+  --c360-tone-strong: var(--slds-g-color-palette-neutral-50, #757575);
+  --c360-tone-ink: var(--slds-g-color-palette-neutral-30, #444);
+}
+
+/* The shared shapes the tones are used in. */
+
+/* A soft card header in the type's colour. */
+.c360-tone-head {
+  background: var(--c360-tone-tint);
+  border-bottom: var(--slds-g-sizing-border-1, 1px) solid var(--c360-tone-edge);
+}
+
+/* A coloured bar on the left edge of a row or tile. */
+.c360-tone-bar {
+  border-left: var(--slds-g-sizing-border-4, 4px) solid var(--c360-tone-strong);
+}
+
+/* The record-type badge. */
+.c360-tone-badge {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  border: var(--slds-g-sizing-border-1, 1px) solid var(--c360-tone-edge);
+  background: var(--c360-tone-tint);
+  color: var(--c360-tone-ink);
+}

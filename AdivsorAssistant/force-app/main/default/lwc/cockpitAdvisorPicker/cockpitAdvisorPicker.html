@@ -1,0 +1,135 @@
+<template>
+  <div class="slds-form-element">
+    <label class="slds-assistive-text" for="advisor-input">{label}</label>
+    <div class="slds-form-element__control">
+      <div class="slds-combobox_container">
+        <div class={comboboxClass}>
+          <div
+            class="slds-combobox__form-element slds-input-has-icon slds-input-has-icon_left-right"
+            role="none"
+          >
+            <lightning-icon
+              class="slds-icon_container slds-input__icon slds-input__icon_left"
+              icon-name="utility:search"
+              size="x-small"
+              alternative-text=""
+              aria-hidden="true"
+            ></lightning-icon>
+            <input
+              type="text"
+              id="advisor-input"
+              class="slds-input slds-combobox__input c360-ap__input"
+              role="combobox"
+              autocomplete="off"
+              aria-autocomplete="list"
+              aria-controls="advisor-listbox"
+              aria-expanded={expanded}
+              aria-activedescendant={activeDescendant}
+              placeholder={labels.placeholder}
+              value={inputValue}
+              onfocus={handleFocus}
+              onclick={handleClick}
+              oninput={handleInput}
+              onkeydown={handleKeydown}
+              onblur={handleBlur}
+            />
+            <template lwc:if={hasQuery}>
+              <button
+                type="button"
+                class="slds-button slds-button_icon slds-input__icon slds-input__icon_right"
+                title={labels.clear}
+                onmousedown={handleClear}
+              >
+                <lightning-icon
+                  icon-name="utility:clear"
+                  size="x-small"
+                  alternative-text={labels.clear}
+                ></lightning-icon>
+              </button>
+            </template>
+            <template lwc:else>
+              <lightning-icon
+                class="slds-icon_container slds-input__icon slds-input__icon_right"
+                icon-name="utility:down"
+                size="x-small"
+                alternative-text=""
+                aria-hidden="true"
+              ></lightning-icon>
+            </template>
+          </div>
+
+          <div
+            id="advisor-listbox"
+            class="slds-dropdown slds-dropdown_length-with-icon-7 slds-dropdown_fluid c360-ap__dropdown"
+            role="listbox"
+            aria-label={label}
+          >
+            <p class="slds-text-body_small slds-text-color_weak c360-ap__count">
+              {countText}
+            </p>
+            <template lwc:if={hasOptions}>
+              <ul
+                class="slds-listbox slds-listbox_vertical"
+                role="presentation"
+              >
+                <template for:each={options} for:item="o">
+                  <li
+                    key={o.key}
+                    role="presentation"
+                    class="slds-listbox__item"
+                  >
+                    <div
+                      id={o.domId}
+                      class={o.cssClass}
+                      role="option"
+                      aria-selected={o.ariaSelected}
+                      data-value={o.value}
+                      data-index={o.index}
+                      onmousedown={handleOptionPick}
+                      onmouseenter={handleOptionHover}
+                    >
+                      <span
+                        class="slds-media__figure slds-listbox__option-icon"
+                      >
+                        <lightning-icon
+                          icon-name={o.icon}
+                          size="small"
+                          alternative-text=""
+                          aria-hidden="true"
+                        ></lightning-icon>
+                      </span>
+                      <span class="slds-media__body">
+                        <span
+                          class="slds-listbox__option-text slds-listbox__option-text_entity"
+                          >{o.label}</span
+                        >
+                        <template lwc:if={o.detail}>
+                          <span
+                            class="slds-listbox__option-meta slds-listbox__option-meta_entity"
+                            >{o.detail}</span
+                          >
+                        </template>
+                      </span>
+                      <template lwc:if={o.selected}>
+                        <lightning-icon
+                          class="c360-ap__check"
+                          icon-name="utility:check"
+                          size="x-small"
+                          alternative-text=""
+                          aria-hidden="true"
+                        ></lightning-icon>
+                      </template>
+                    </div>
+                  </li>
+                </template>
+              </ul>
+            </template>
+            <template lwc:else>
+              <p class="slds-p-around_small slds-text-color_weak">{noneText}</p>
+            </template>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>

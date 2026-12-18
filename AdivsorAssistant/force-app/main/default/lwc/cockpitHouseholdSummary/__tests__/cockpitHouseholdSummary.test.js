@@ -69,6 +69,25 @@ describe("parseSummary", () => {
     });
   });
 
+  it("reads next steps as {text, action}, and older plain strings too", () => {
+    const s = parseSummary(
+      JSON.stringify({
+        headline: "x",
+        nextSteps: [
+          { text: "Call Kari about the review.", action: "call" },
+          { text: "Think about it.", action: "dance" },
+          "Book an annual review."
+        ]
+      })
+    );
+    expect(s.nextSteps).toEqual([
+      "Call Kari about the review.",
+      "Think about it.",
+      "Book an annual review."
+    ]);
+    expect(s.stepActions).toEqual(["call", null, null]);
+  });
+
   it("returns null for an empty reply", () => {
     expect(parseSummary("   ")).toBeNull();
     expect(parseSummary(undefined)).toBeNull();
@@ -266,5 +285,42 @@ describe("c-cockpit-household-summary", () => {
       "Line one.",
       "Line two."
     ]);
+  });
+
+  it("puts a button on a next step that names an action, and raises it", async () => {
+    generateHouseholdSummary.mockResolvedValue(
+      JSON.stringify({
+        headline: "x",
+        nextSteps: [
+          { text: "Send the proposal to Kari.", action: "task" },
+          { text: "Reflect on the relationship.", action: "none" }
+        ]
+      })
+    );
+    const el = mount("001S");
+    q(el, '[data-id="generate"]').click();
+    await flush();
+    const buttons = el.shadowRoot.querySelectorAll(".c360-ai-item__go");
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].label).toBe("New task");
+    const handler = jest.fn();
+    el.addEventListener("stepaction", handler);
+    buttons[0].click();
+    expect(handler.mock.calls[0][0].detail).toEqual({
+      action: "task",
+      text: "Send the proposal to Kari."
+    });
+  });
+
+  it("prepare() opens the card and generates only when there is no briefing", async () => {
+    generateHouseholdSummary.mockResolvedValue(REPLY);
+    const el = mount("001P");
+    el.prepare();
+    await flush();
+    expect(generateHouseholdSummary).toHaveBeenCalledTimes(1);
+    expect(q(el, '[data-id="headline"]')).not.toBeNull();
+    el.prepare();
+    await flush();
+    expect(generateHouseholdSummary).toHaveBeenCalledTimes(1);
   });
 });

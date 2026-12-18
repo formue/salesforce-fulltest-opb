@@ -1,0 +1,105 @@
+/* Grey shapes on the theme's container surface. The shimmer is a slow opacity pulse, and
+   it stops entirely when the system asks for reduced motion. Heights have no sizing hook;
+   they match the real rows so nothing shifts when data arrives. */
+:host {
+  display: block;
+}
+
+.c360-skel {
+  display: flex;
+  flex-direction: column;
+}
+
+.c360-skel_columns {
+  flex-direction: row;
+  gap: var(--slds-g-spacing-3, 0.75rem);
+  overflow: hidden;
+}
+
+.c360-skel_panel {
+  gap: var(--slds-g-spacing-3, 0.75rem);
+}
+
+.c360-skel__item {
+  display: flex;
+  align-items: center;
+  gap: var(--slds-g-spacing-3, 0.75rem);
+  min-height: 3.5rem;
+  padding: var(--slds-g-spacing-2, 0.5rem) var(--slds-g-spacing-3, 0.75rem);
+  border-bottom: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-1, #e5e5e5);
+}
+
+.c360-skel_columns .c360-skel__item {
+  flex: 1 0 14rem;
+  min-height: 8rem;
+  align-items: flex-start;
+  border: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-1, #e5e5e5);
+  border-radius: var(--slds-g-radius-border-2, 0.25rem);
+}
+
+.c360-skel_panel .c360-skel__item {
+  min-height: 7rem;
+  align-items: flex-start;
+  border: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-1, #e5e5e5);
+  border-radius: var(--slds-g-radius-border-2, 0.25rem);
+}
+
+.c360-skel__icon,
+.c360-skel__line {
+  display: block;
+  background: var(--slds-g-color-surface-container-3, #e5e5e5);
+  border-radius: var(--slds-g-radius-border-2, 0.25rem);
+  animation: c360-skel-pulse 1.4s ease-in-out infinite;
+}
+
+.c360-skel__icon {
+  flex: 0 0 auto;
+  width: var(--slds-g-sizing-9, 2rem);
+  height: var(--slds-g-sizing-9, 2rem);
+}
+
+.c360-skel__lines {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--slds-g-spacing-2, 0.5rem);
+  min-width: 0;
+}
+
+.c360-skel__line {
+  height: 0.625rem;
+}
+
+.c360-skel__line_title {
+  width: 60%;
+  height: var(--slds-g-sizing-4, 0.75rem);
+}
+
+.c360-skel__line_sub {
+  width: 40%;
+}
+
+.c360-skel__line_value {
+  flex: 0 0 auto;
+  width: 3.5rem;
+}
+
+@keyframes c360-skel-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .c360-skel__icon,
+  .c360-skel__line {
+    animation: none;
+  }
+}

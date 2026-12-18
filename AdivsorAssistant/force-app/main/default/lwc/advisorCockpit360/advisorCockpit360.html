@@ -1,183 +1,40 @@
 <template>
-  <div class="c360-root">
-    <template lwc:if={isQueueView}>
-      <!-- The queue states its own headline; two titles stacked is just noise. -->
-    </template>
-    <template lwc:else>
-      <div class="c360-head">
-        <h1 class="c360-head__title">{labels.title}</h1>
+  <template lwc:if={isStandard}>
+    <c-cockpit-workspace></c-cockpit-workspace>
+  </template>
+  <template lwc:else>
+    <!-- Modal mode: one card and one button on the page; the cockpit opens full screen. -->
+    <article class="slds-card c360-launch">
+      <div class="slds-card__body slds-card__body_inner c360-launch__body">
+        <div class="slds-media slds-media_center">
+          <div class="slds-media__figure">
+            <lightning-icon
+              alternative-text=""
+              icon-name="standard:dashboard"
+              size="medium"
+            ></lightning-icon>
+          </div>
+          <div class="slds-media__body">
+            <h2 class="slds-text-heading_small c360-launch__title">
+              {labels.title}
+            </h2>
+            <p class="slds-text-body_small c360-launch__sub">{labels.sub}</p>
+          </div>
+          <div
+            class="slds-no-flex"
+            onmouseenter={handleWarm}
+            onfocusin={handleWarm}
+          >
+            <lightning-button
+              variant="brand"
+              label={labels.open}
+              icon-name="utility:expand"
+              disabled={isOpen}
+              onclick={handleOpen}
+            ></lightning-button>
+          </div>
+        </div>
       </div>
-    </template>
-
-    <!-- Viewing someone else's book is visually unmistakable, and says plainly that the
-         data is read with your own access rather than theirs. -->
-    <template lwc:if={isViewingOther}>
-      <div class="c360-viewas" role="status">
-        <span class="c360-viewas__text">
-          {labels.viewingPrefix}
-          <strong class="c360-viewas__gap">{viewingName}</strong>
-          <span class="c360-viewas__gap">{labels.viewingSuffix}</span>
-        </span>
-        <button
-          type="button"
-          class="c360-viewas__back"
-          onclick={handleBackToMine}
-        >
-          {labels.backToMine}
-        </button>
-      </div>
-    </template>
-
-    <template lwc:if={kpiError}>
-      <div class="slds-text-color_error slds-m-bottom_small" role="alert">
-        {kpiError}
-      </div>
-    </template>
-
-    <div class={kpiWrapClass}>
-      <c-cockpit-kpi-strip
-        kpis={kpis}
-        loading={kpiLoading}
-        compact={kpiCompact}
-      ></c-cockpit-kpi-strip>
-    </div>
-
-    <div class="slds-m-vertical_small">
-      <c-cockpit-control-bar
-        scope={scope}
-        view={view}
-        search-term={searchTerm}
-        advisors={advisors}
-        advisor-id={advisorId}
-        can-view-any={canViewAny}
-        onsearchchange={handleSearchChange}
-        onscopechange={handleScopeChange}
-        onviewchange={handleViewChange}
-        onadvisorchange={handleAdvisorChange}
-        onrefresh={handleRefresh}
-        onprefetch={handlePrefetch}
-      ></c-cockpit-control-bar>
-    </div>
-
-    <template lwc:if={isTeamScope}>
-      <p
-        class="slds-text-body_small slds-text-color_weak slds-m-bottom_x-small"
-      >
-        {labels.teamNote}
-      </p>
-    </template>
-
-    <template lwc:if={isQueueView}>
-      <div class={splitClass}>
-        <c-cockpit-work-queue
-          queue={queue}
-          loading={queueLoading}
-          error={queueError}
-          selected-id={focusRecordId}
-          active-group={activeGroup}
-          advisor-name={advisorName}
-          ongroupfilter={handleGroupFilter}
-          onrecordselect={handleRecordSelect}
-          onnavrequest={handleNavRequest}
-        ></c-cockpit-work-queue>
-
-        <template lwc:if={hasSelection}>
-          <c-cockpit-record-detail
-            detail={detail}
-            loading={detailLoading}
-            error={detailError}
-            requested={detailRequested}
-            reason={selectionReason}
-            onnavrequest={handleNavRequest}
-            onlogrequest={handleLogRequest}
-            ontaskeditrequest={handleTaskEditRequest}
-            onhouseholdopen={handleHouseholdOpen}
-          ></c-cockpit-record-detail>
-        </template>
-      </div>
-    </template>
-
-    <template lwc:elseif={isHouseholdView}>
-      <div class={household360SplitClass}>
-        <c-cockpit-household-list
-          list={household360List}
-          loading={household360ListLoading}
-          error={household360ListError}
-          selected-id={activeHouseholdId}
-          onhouseholdselect={handleHouseholdSelect}
-        ></c-cockpit-household-list>
-
-        <c-cockpit-household360
-          household-id={activeHouseholdId}
-          onnavrequest={handleNavRequest}
-          onlogrequest={handleHouseholdLogRequest}
-          ondatachange={handleHouseholdDataChange}
-        ></c-cockpit-household360>
-      </div>
-    </template>
-
-    <template lwc:elseif={isBoardView}>
-      <div class={boardWrapClass}>
-        <c-cockpit-board
-          board={board}
-          loading={boardLoading}
-          error={boardError}
-          search-term={searchTerm}
-          onrecordselect={handleRecordSelect}
-        ></c-cockpit-board>
-      </div>
-    </template>
-
-    <template lwc:else>
-      <div class={browseSplitClass}>
-        <c-cockpit-unified-list
-          list={focusList}
-          loading={focusListLoading}
-          error={focusListError}
-          selected-id={focusRecordId}
-          type-filter={typeFilter}
-          cohort-filter={cohortFilter}
-          search-term={searchTerm}
-          ontypefilter={handleTypeFilter}
-          oncohortfilter={handleCohortFilter}
-          onrecordselect={handleRecordSelect}
-        ></c-cockpit-unified-list>
-
-        <c-cockpit-record-detail
-          detail={detail}
-          loading={detailLoading}
-          error={detailError}
-          requested={detailRequested}
-          onnavrequest={handleNavRequest}
-          onlogrequest={handleLogRequest}
-          ontaskeditrequest={handleTaskEditRequest}
-          onhouseholdopen={handleHouseholdOpen}
-        ></c-cockpit-record-detail>
-      </div>
-    </template>
-
-    <c-cockpit-quick-log
-      open={logOpen}
-      record-id={logRecordId}
-      record-label={logRecordLabel}
-      link-options={logLinkOptions}
-      saving={saving}
-      onlogtouchpoint={handleLogTouchpoint}
-      onclose={handleLogClose}
-    ></c-cockpit-quick-log>
-
-    <c-cockpit-task-edit
-      open={taskEditOpen}
-      task={editingTask}
-      saving={saving}
-      onsavetask={handleSaveTask}
-      onclose={handleTaskEditClose}
-    ></c-cockpit-task-edit>
-
-    <c-cockpit-nav-confirm
-      open={navPending}
-      record-label={navLabel}
-      onchoose={handleNavChoice}
-    ></c-cockpit-nav-confirm>
-  </div>
+    </article>
+  </template>
 </template>

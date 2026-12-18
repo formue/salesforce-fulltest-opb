@@ -1,3 +1,5 @@
+@import "c/cockpitTone";
+
 /* Standard look: the record page header, slds-card and SLDS tables carry the styling.
    What is added here is framing — three buckets that group the sections, soft tiles for
    the four figures, a soft-tinted header per section and a tone tint on the next step —
@@ -24,11 +26,17 @@
 
 /* ── Header ─────────────────────────────────────────────────────────────── */
 
-/* Framed like the buckets below it, so every block on the page has the same edge. */
+/* Framed like the buckets below it, so every block on the page has the same edge.
+   Sticky: the name, health and actions stay in reach while the cards scroll; the figure
+   tiles are a separate block, so the part that sticks stays one row tall. */
 .c360-h3-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
   border: var(--slds-g-sizing-border-1, 1px) solid
     var(--slds-g-color-border-1, #e5e5e5);
   border-radius: var(--slds-g-radius-border-3, 0.75rem);
+  box-shadow: var(--slds-g-shadow-1, 0 2px 2px 0 rgba(0, 0, 0, 0.1));
 }
 
 .c360-h3-head__meta {
@@ -44,21 +52,105 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
   gap: var(--slds-g-spacing-3, 0.75rem);
-  margin-top: var(--slds-g-spacing-4, 1rem);
+  margin: 0;
 }
 
-/* The four figures on soft tiles, as in the mockup, rather than bare header fields. */
+/* A figure's one small action (Prepare, Set date), under its value. */
+.c360-h3-stat__act {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--slds-g-spacing-1, 0.25rem);
+  margin-top: var(--slds-g-spacing-1, 0.25rem);
+  font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
+}
+
+.c360-h3-stat__act-icon {
+  --slds-c-icon-color-foreground-default: var(--slds-g-color-accent-2, #0b5cab);
+}
+
+/* Prepare sits beside an event's subject, quiet until wanted. */
+.c360-h3-prepare {
+  margin-left: var(--slds-g-spacing-2, 0.5rem);
+}
+
+/* Timeline filters: a standard button group, one row, scrolling sideways if narrow. */
+.c360-h3-tlfilter {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  margin-bottom: var(--slds-g-spacing-2, 0.5rem);
+}
+
+.c360-h3-tlfilter__btn {
+  white-space: nowrap;
+}
+
+/* The four figures in the same tile style as the book's key figures in the page header:
+   white tile, colour bar on the left, small uppercase label, medium bold value. The
+   colours match their book-level counterparts (assets blue, pipeline green, contact
+   teal), so the same kind of figure looks the same at both levels. */
 .c360-h3-stat {
+  position: relative;
   min-width: 0;
-  padding: var(--slds-g-spacing-2, 0.5rem) var(--slds-g-spacing-3, 0.75rem);
+  padding: var(--slds-g-spacing-2, 0.5rem) var(--slds-g-spacing-3, 0.75rem)
+    var(--slds-g-spacing-2, 0.5rem) var(--slds-g-spacing-4, 1rem);
   border-radius: var(--slds-g-radius-border-2, 0.25rem);
   background: var(--slds-g-color-surface-1, #ffffff);
   border: var(--slds-g-sizing-border-1, 1px) solid
-    var(--slds-g-color-palette-blue-90, #d8e6fe);
+    var(--slds-g-color-border-1, #e5e5e5);
+  overflow: hidden;
+}
+
+.c360-h3-stat::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--slds-g-sizing-border-4, 4px);
+  background: var(--c360-tone-strong);
 }
 
 .c360-h3-stat__label {
   margin-bottom: var(--slds-g-spacing-1, 0.25rem);
+  font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.c360-h3-stat__value {
+  font-size: var(--slds-g-font-scale-3, 1.25rem);
+  font-weight: var(--slds-g-font-weight-7, 700);
+  line-height: 1.2;
+  color: var(--slds-g-color-on-surface-3, #181818);
+}
+
+.c360-h3-stat__kind {
+  margin-right: var(--slds-g-spacing-1, 0.25rem);
+  vertical-align: middle;
+}
+
+/* Last contact by type: three short entries, each with its icon. */
+.c360-h3-stat__types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--slds-g-spacing-1, 0.25rem) var(--slds-g-spacing-3, 0.75rem);
+  margin: var(--slds-g-spacing-1, 0.25rem) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--slds-g-font-scale-neg-2, 0.75rem);
+  color: var(--slds-g-color-on-surface-2, #444);
+}
+
+.c360-h3-stat__type {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--slds-g-spacing-1, 0.25rem);
+  min-width: 0;
+}
+
+/* The overdue last-contact figure keeps its red; the class order alone would lose it. */
+.c360-h3-stat__value_critical {
+  color: var(--slds-g-color-error-1, #b60554);
 }
 
 /* ── Buckets: one framed group per area ─────────────────────────────────── */
@@ -83,6 +175,38 @@
 .c360-bucket__title {
   margin: 0;
   color: var(--slds-g-color-on-surface-3, #181818);
+}
+
+/* A folded bucket is its title row alone. */
+.c360-bucket_closed {
+  padding-bottom: var(--slds-g-spacing-3, 0.75rem);
+}
+
+.c360-bucket_closed > .c360-bucket__head {
+  margin-bottom: 0;
+}
+
+/* The bucket title is its fold toggle: chevron, icon and name as one target. */
+.c360-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--slds-g-spacing-2, 0.5rem);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.c360-fold:hover {
+  text-decoration: underline;
+}
+
+.c360-fold:focus-visible {
+  outline: var(--slds-g-sizing-border-2, 2px) solid
+    var(--slds-g-color-accent-1, #0176d3);
+  outline-offset: var(--slds-g-sizing-border-2, 2px);
+  border-radius: var(--slds-g-radius-border-1, 0.125rem);
 }
 
 .c360-bucket__summary {
@@ -156,29 +280,11 @@
   border: var(--slds-g-sizing-border-1, 1px) solid
     var(--slds-g-color-border-1, #e5e5e5);
   border-radius: var(--slds-g-radius-border-3, 0.75rem);
-  --c360-sec-tint: var(--slds-g-color-surface-container-2, #f3f3f3);
-  --c360-sec-edge: var(--slds-g-color-border-1, #e5e5e5);
 }
 
-.c360-sec_accounts {
-  --c360-sec-tint: var(--slds-g-color-palette-blue-95, #eef4ff);
-  --c360-sec-edge: var(--slds-g-color-palette-blue-90, #d8e6fe);
-}
-
-.c360-sec_opps {
-  --c360-sec-tint: var(--slds-g-color-palette-green-95, #ebf7e6);
-  --c360-sec-edge: var(--slds-g-color-palette-green-90, #cdefc4);
-}
-
-.c360-sec_activity {
-  --c360-sec-tint: var(--slds-g-color-palette-purple-95, #f6f2fb);
-  --c360-sec-edge: var(--slds-g-color-palette-purple-90, #ece1f9);
-}
-
-.c360-sec_tasks {
-  --c360-sec-tint: var(--slds-g-color-palette-orange-95, #fff1ea);
-  --c360-sec-edge: var(--slds-g-color-palette-orange-90, #fedfd0);
-}
+/* Each section is tinted by the shared record-type tone set on it in the template:
+   accounts blue (Households), opportunities green, tasks & events orange (Tasks), and
+   the activity timeline neutral, because it mixes every type. */
 
 /* Two classes, so this wins over the SLDS card header's own spacing. */
 .c360-sec > .c360-sec__head {
@@ -188,8 +294,8 @@
   border-top-right-radius: inherit;
   align-items: center;
   gap: var(--slds-g-spacing-2, 0.5rem);
-  background: var(--c360-sec-tint);
-  border-bottom: var(--slds-g-sizing-border-1, 1px) solid var(--c360-sec-edge);
+  background: var(--c360-tone-tint);
+  border-bottom: var(--slds-g-sizing-border-1, 1px) solid var(--c360-tone-edge);
 }
 
 .c360-sec__title {
@@ -301,6 +407,17 @@
   white-space: nowrap;
 }
 
+/* Each timeline entry carries its own record type's colour: a bar on the left and a
+   small badge with its kind (Call, Email, Task, Event, Opportunity, Lead). */
+.c360-h3-timeline__item {
+  padding-left: var(--slds-g-spacing-2, 0.5rem);
+  border-left: var(--slds-g-sizing-border-4, 3px) solid var(--c360-tone-strong);
+}
+
+.c360-h3-kind {
+  margin: 0 var(--slds-g-spacing-1, 0.25rem) 0 0;
+}
+
 .c360-h3-timeline__item .c360-h3-link {
   font-weight: var(--slds-g-font-weight-7, 700);
 }
@@ -339,9 +456,9 @@
   margin-top: var(--slds-g-spacing-2, 0.5rem);
 }
 
+/* The empty state carries its own padding. */
 .c360-h3-empty {
-  padding-top: var(--slds-g-spacing-3, 0.75rem);
-  padding-bottom: var(--slds-g-spacing-3, 0.75rem);
+  display: block;
 }
 
 /* ── States ─────────────────────────────────────────────────────────────── */
@@ -350,13 +467,4 @@
   background: var(--slds-g-color-surface-1, #ffffff);
 }
 
-/* First-load stencil: fixed heights, so the layout does not jump when data lands. */
-.c360-h3-skel {
-  height: 14rem;
-  border-radius: var(--slds-g-radius-border-3, 0.75rem);
-  background: var(--slds-g-color-surface-container-2, #ececec);
-}
-
-.c360-h3-skel_head {
-  height: 9rem;
-}
+/* First load: c-cockpit-skeleton draws rows shaped like the real ones. */

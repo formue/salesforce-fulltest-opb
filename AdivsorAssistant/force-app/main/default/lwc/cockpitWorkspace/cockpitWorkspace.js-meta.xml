@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <description
+  >The Advisor 360 Cockpit itself: state, data loading, the four tabs, side panel and dialogs. Placed by advisorCockpit360.</description>
+    <!-- Internal: the cockpit itself. Pages place advisorCockpit360, which shows this
+         directly or inside cockpitWorkspaceModal. -->
+    <isExposed>false</isExposed>
+</LightningComponentBundle>

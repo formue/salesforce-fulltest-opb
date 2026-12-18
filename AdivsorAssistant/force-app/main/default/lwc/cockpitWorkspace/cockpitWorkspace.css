@@ -1,0 +1,359 @@
+/* Every child bundle styles itself on SLDS 2 global styling hooks directly, so the root
+   no longer carries a shared alias set. */
+.c360-root {
+  padding: var(--slds-g-spacing-3, 0.75rem);
+}
+
+/* The standard page header, framed like every panel below it, with a brand bar along
+   the top so the cockpit reads as one app from the first glance. */
+.c360-page {
+  margin-bottom: var(--slds-g-spacing-3, 0.75rem);
+  border: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-1, #e5e5e5);
+  border-top: var(--slds-g-sizing-border-4, 4px) solid
+    var(--slds-g-color-accent-1, #0176d3);
+  border-radius: var(--slds-g-radius-border-3, 0.75rem);
+  background: var(--slds-g-color-surface-container-1, #ffffff);
+  box-shadow: var(--slds-g-shadow-1, 0 2px 2px rgba(0, 0, 0, 0.1));
+}
+
+.c360-head__title {
+  color: var(--slds-g-color-on-surface-3, #181818);
+}
+
+.c360-page__kicker {
+  display: block;
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
+}
+
+.c360-page__scope {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--slds-g-spacing-1, 0.25rem);
+}
+
+/* The book by type, owned and team: one quiet line of three chips under the title. */
+.c360-page__book {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--slds-g-spacing-2, 0.5rem);
+  margin: var(--slds-g-spacing-2, 0.5rem) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.c360-page__bookitem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--slds-g-spacing-1, 0.25rem);
+  padding: var(--slds-g-spacing-1, 0.25rem) var(--slds-g-spacing-3, 0.75rem);
+  border: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-1, #c9c9c9);
+  border-radius: var(--slds-g-radius-border-pill, 15rem);
+  background: var(--slds-g-color-surface-container-1, #fff);
+  font-size: var(--slds-g-font-scale-neg-1, 0.8125rem);
+}
+
+.c360-page__booklabel {
+  color: var(--slds-g-color-on-surface-2, #444);
+}
+
+.c360-page__booktotal {
+  color: var(--slds-g-color-on-surface-3, #181818);
+}
+
+/* One header row: the book's name on the left, its five figures on the right. The name
+   keeps the width it needs (it truncates past 28rem, no sizing hook); the figures take
+   the rest. On a narrow screen (64em, no breakpoint hook) the figures wrap under. */
+.c360-page__row {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--slds-g-spacing-3, 0.75rem) var(--slds-g-spacing-5, 1.5rem);
+}
+
+.c360-page__id {
+  flex: 0 1 auto;
+  max-width: 28rem;
+  min-width: 0;
+}
+
+.c360-page__kpis {
+  flex: 1 1 32rem;
+  min-width: 0;
+}
+
+@media (max-width: 64em) {
+  .c360-page__id {
+    max-width: none;
+  }
+}
+
+/* Title and scope badge side by side, as a record header does with its switcher. */
+.c360-page__name {
+  display: flex;
+  align-items: center;
+  gap: var(--slds-g-spacing-2, 0.5rem);
+  min-width: 0;
+}
+
+.c360-page__name .slds-page-header__name-title {
+  min-width: 0;
+}
+
+.c360-page__scopewrap {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.c360-page__scopehelp {
+  margin-left: var(--slds-g-spacing-1, 0.25rem);
+  vertical-align: middle;
+}
+
+/* Viewing another advisor's book: a warning callout, framed like the other panels, with
+   the coloured bar on the left the callouts in Household 360 use. */
+.c360-viewas {
+  display: flex;
+  align-items: center;
+  gap: var(--slds-g-spacing-3, 0.75rem);
+  flex-wrap: wrap;
+  margin-bottom: var(--slds-g-spacing-3, 0.75rem);
+  padding: var(--slds-g-spacing-2, 0.5rem) var(--slds-g-spacing-4, 1rem);
+  border: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-warning-1, #f3c986);
+  border-left: var(--slds-g-sizing-border-4, 4px) solid
+    var(--slds-g-color-border-warning-1, #fe9339);
+  border-radius: var(--slds-g-radius-border-3, 0.75rem);
+  background: var(--slds-g-color-warning-container-1, #fff6e5);
+}
+
+.c360-viewas__text {
+  font-size: var(--slds-g-font-scale-base, 0.8125rem);
+  color: var(--slds-g-color-on-warning-1, #6b4a00);
+}
+
+/* The template compiler trims the spaces around the name, so the gaps are set here
+   rather than left to whitespace. */
+.c360-viewas__gap {
+  margin-left: var(--slds-g-spacing-1, 0.25rem);
+}
+
+.c360-viewas__back {
+  margin-left: auto;
+  padding: var(--slds-g-spacing-1, 0.25rem) var(--slds-g-spacing-3, 0.75rem);
+  border: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-warning-1, #c8862a);
+  border-radius: var(--slds-g-radius-border-pill, 1rem);
+  background: var(--slds-g-color-surface-container-1, #ffffff);
+  font-size: var(--slds-g-font-scale-neg-1, 0.75rem);
+  color: var(--slds-g-color-on-warning-1, #6b4a00);
+  cursor: pointer;
+}
+
+.c360-viewas__back:hover {
+  background: var(--slds-g-color-surface-container-2, #f3f3f3);
+}
+
+.c360-viewas__back:focus-visible {
+  outline: var(--slds-g-sizing-border-2, 2px) solid
+    var(--slds-g-color-border-accent-1, #0176d3);
+  outline-offset: var(--slds-g-sizing-border-2, 2px);
+}
+
+/* The 1/3 split from the mockup. Stacks on narrow screens and in the mobile app. */
+.c360-split {
+  display: grid;
+  grid-template-columns: minmax(17rem, 1fr) 2.2fr;
+  gap: var(--slds-g-spacing-3, 0.75rem);
+  align-items: start;
+}
+
+@media (max-width: 64em) {
+  .c360-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* The queue carries more per row than the panel beside it, so it takes the wider share
+   and the panel narrows. */
+.c360-split_wide {
+  grid-template-columns: 2.2fr minmax(19rem, 1fr);
+}
+
+@media (max-width: 64em) {
+  .c360-split_wide {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Pipeline with a deal selected: the columns keep most of the width (they scroll
+   sideways), and the panel sits beside them. minmax(0, …) lets the columns shrink. */
+.c360-split_pipeline {
+  grid-template-columns: minmax(0, 2.2fr) minmax(19rem, 1fr);
+}
+
+@media (max-width: 64em) {
+  .c360-split_pipeline {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Nothing selected yet: the queue uses the whole width rather than sitting beside an
+   empty panel. */
+.c360-split_single {
+  grid-template-columns: 1fr;
+}
+
+/* ── Loading strip ────────────────────────────────────────────────────────────
+   Zero height and sticky: it floats over the top of the tab's content while something
+   loads, so the layout never shifts when it comes and goes. 8rem has no sizing
+   hook; it is the running segment's length. */
+.c360-busy {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: 0;
+}
+
+.c360-busy__bar {
+  position: absolute;
+  top: calc(-1 * var(--slds-g-spacing-2, 0.5rem));
+  left: 0;
+  right: 0;
+  height: var(--slds-g-sizing-border-3, 3px);
+  overflow: hidden;
+  border-radius: var(--slds-g-radius-border-pill, 15rem);
+  background: var(--slds-g-color-palette-blue-90, #d8e6fe);
+}
+
+.c360-busy__run {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 8rem;
+  border-radius: inherit;
+  background: var(--slds-g-color-accent-1, #0176d3);
+  animation: c360-busy-run 1.2s ease-in-out infinite;
+}
+
+@keyframes c360-busy-run {
+  from {
+    transform: translateX(-8rem);
+  }
+  to {
+    transform: translateX(100vw);
+  }
+}
+
+.c360-busy__pill {
+  position: absolute;
+  top: var(--slds-g-spacing-2, 0.5rem);
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--slds-g-spacing-2, 0.5rem);
+  max-width: calc(100% - var(--slds-g-spacing-6, 2rem));
+  padding: var(--slds-g-spacing-1, 0.25rem) var(--slds-g-spacing-4, 1rem);
+  border: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-palette-blue-80, #aacbff);
+  border-radius: var(--slds-g-radius-border-pill, 15rem);
+  background: var(--slds-g-color-surface-container-1, #ffffff);
+  box-shadow: var(--slds-g-shadow-2, 0 2px 4px rgba(0, 0, 0, 0.16));
+  color: var(--slds-g-color-on-surface-3, #181818);
+  font-size: var(--slds-g-font-scale-neg-1, 0.8125rem);
+  font-weight: var(--slds-g-font-weight-6, 600);
+  white-space: nowrap;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* The checklist: each part fetched, ticked green as it lands. */
+.c360-busy__list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--slds-g-spacing-3, 0.75rem);
+  margin: 0;
+  padding-left: var(--slds-g-spacing-3, 0.75rem);
+  border-left: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-1, #c9c9c9);
+  list-style: none;
+}
+
+.c360-busy__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--slds-g-spacing-1, 0.25rem);
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
+  font-weight: var(--slds-g-font-weight-4, 400);
+}
+
+.c360-busy__item_done {
+  color: var(--slds-g-color-on-surface-3, #181818);
+}
+
+.c360-busy__dot {
+  width: var(--slds-g-sizing-2, 0.5rem);
+  height: var(--slds-g-sizing-2, 0.5rem);
+  border-radius: var(--slds-g-radius-border-circle, 50%);
+  background: var(--slds-g-color-palette-blue-50, #0176d3);
+  animation: c360-busy-pulse 1s ease-in-out infinite alternate;
+}
+
+@keyframes c360-busy-pulse {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.c360-busy__clock {
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--slds-g-font-weight-4, 400);
+}
+
+/* A small ring that turns, drawn in CSS so the strip holds a single status for screen
+   readers (lightning-spinner carries its own). */
+.c360-busy__spin {
+  flex: none;
+  width: var(--slds-g-sizing-5, 1rem);
+  height: var(--slds-g-sizing-5, 1rem);
+  border: var(--slds-g-sizing-border-2, 2px) solid
+    var(--slds-g-color-palette-blue-90, #d8e6fe);
+  border-top-color: var(--slds-g-color-accent-1, #0176d3);
+  border-radius: 50%;
+  animation: c360-busy-spin 0.8s linear infinite;
+}
+
+@keyframes c360-busy-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* No motion asked for: the bar stays full and still, the ring stops; the line remains. */
+@media (prefers-reduced-motion: reduce) {
+  .c360-busy__run {
+    width: 100%;
+    animation: none;
+  }
+
+  .c360-busy__spin,
+  .c360-busy__dot {
+    animation: none;
+  }
+}
+
+/* A refresh dims the data it is replacing instead of collapsing it to a spinner, so the
+   previous figures stay readable and the layout holds still. Clicks are suppressed so a
+   stale row can't be acted on mid-refresh. */
+.c360-dim {
+  opacity: 0.55;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}

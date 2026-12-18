@@ -1,0 +1,246 @@
+/* Pipeline in the same panel as every other tab: a grey card with a soft header, and one
+   white column per stage, all in the opportunity tone (green in every tab). Cards share
+   the list rows' anatomy. Every value is an SLDS 2 styling hook with its own dark mode. */
+@import "c/cockpitTone";
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.c360-pl {
+  margin: 0;
+  padding-bottom: var(--slds-g-spacing-3, 0.75rem);
+  border: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-1, #e5e5e5);
+  border-radius: var(--slds-g-radius-border-3, 0.75rem);
+  background: var(--slds-g-color-surface-container-2, #f3f3f3);
+}
+
+/* Two classes, so this wins over the SLDS card header's own spacing. */
+.c360-pl > .c360-pl__head {
+  margin: 0;
+  padding: var(--slds-g-spacing-3, 0.75rem) var(--slds-g-spacing-4, 1rem);
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+  background: var(--slds-g-color-palette-blue-95, #eef4ff);
+  border-bottom: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-palette-blue-90, #d8e6fe);
+}
+
+.c360-pl__title {
+  color: var(--slds-g-color-on-surface-3, #181818);
+}
+
+.c360-pl__sub,
+.c360-pl__capped {
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
+}
+
+.c360-pl__capped {
+  padding: var(--slds-g-spacing-2, 0.5rem) var(--slds-g-spacing-4, 1rem) 0;
+}
+
+.c360-pl__loading {
+  position: relative;
+  min-height: var(--slds-g-sizing-13, 10rem);
+}
+
+.c360-pl__empty {
+  padding: var(--slds-g-spacing-6, 1.5rem) var(--slds-g-spacing-3, 0.75rem);
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
+  text-align: center;
+}
+
+/* One column per stage, side by side; the row scrolls sideways when they do not fit.
+   17rem has no sizing hook; it is the narrowest a card stays readable at. */
+.c360-pl__cols {
+  display: flex;
+  gap: var(--slds-g-spacing-3, 0.75rem);
+  align-items: flex-start;
+  padding: var(--slds-g-spacing-3, 0.75rem) var(--slds-g-spacing-3, 0.75rem)
+    var(--slds-g-spacing-1, 0.25rem);
+  overflow-x: auto;
+}
+
+.c360-pl-col {
+  flex: 0 0 17rem;
+  min-width: 0;
+  border: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-2, #c9c9c9);
+  border-top: var(--slds-g-sizing-border-4, 4px) solid var(--c360-tone-strong);
+  border-radius: var(--slds-g-radius-border-2, 0.25rem);
+  background: var(--slds-g-color-surface-1, #ffffff);
+}
+
+.c360-pl-col__head {
+  padding: var(--slds-g-spacing-2, 0.5rem) var(--slds-g-spacing-3, 0.75rem);
+}
+
+.c360-pl-col__top {
+  gap: var(--slds-g-spacing-2, 0.5rem);
+  align-items: center;
+}
+
+.c360-pl-col__title {
+  min-width: 0;
+  color: var(--c360-tone-ink);
+}
+
+.c360-pl-col__amount {
+  margin-top: var(--slds-g-spacing-1, 0.25rem);
+  font-weight: var(--slds-g-font-weight-6, 600);
+  color: var(--slds-g-color-on-surface-3, #181818);
+}
+
+/* The weighted figure sits beside the amount, quieter, so the real total reads first. */
+.c360-pl-col__weighted {
+  margin-left: var(--slds-g-spacing-1, 0.25rem);
+  font-weight: var(--slds-g-font-weight-4, 400);
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
+}
+
+/* Each column scrolls on its own, so a long stage never pushes the page. */
+.c360-pl-col__body {
+  max-height: calc(100vh - 22rem);
+  min-height: 6rem;
+  overflow-y: auto;
+}
+
+/* ── Cards: the link and its actions side by side ──────────────────────── */
+
+.c360-pl-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--slds-g-spacing-1, 0.25rem);
+  padding-right: var(--slds-g-spacing-2, 0.5rem);
+  border-bottom: var(--slds-g-sizing-border-1, 1px) solid
+    var(--slds-g-color-border-1, #e5e5e5);
+}
+
+.c360-pl-row:last-child {
+  border-bottom: 0;
+}
+
+.c360-pl-row:hover {
+  background: var(--slds-g-color-surface-container-2, #f3f3f3);
+}
+
+/* Selected: a soft fill and bar in the opportunity colour. */
+.c360-pl-row_selected,
+.c360-pl-row_selected:hover {
+  background: var(--c360-tone-tint);
+  box-shadow: inset var(--slds-g-sizing-border-4, 3px) 0 0
+    var(--c360-tone-strong);
+}
+
+.c360-pl-card {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: var(--slds-g-spacing-2, 0.5rem) var(--slds-g-spacing-3, 0.75rem);
+  color: var(--slds-g-color-on-surface-2, #2e2e2e);
+  text-decoration: none;
+}
+
+.c360-pl-card:hover {
+  text-decoration: none;
+}
+
+.c360-pl-card:focus-visible {
+  outline: var(--slds-g-sizing-border-2, 2px) solid
+    var(--slds-g-color-accent-1, #0176d3);
+  outline-offset: calc(-1 * var(--slds-g-sizing-border-2, 2px));
+}
+
+.c360-pl-card__top {
+  gap: var(--slds-g-spacing-2, 0.5rem);
+}
+
+.c360-pl-card__title {
+  min-width: 0;
+  color: var(--slds-g-color-on-surface-3, #181818);
+}
+
+.c360-pl-card__amount {
+  font-weight: var(--slds-g-font-weight-6, 600);
+  color: var(--slds-g-color-on-surface-3, #181818);
+}
+
+.c360-pl-card__sub {
+  display: block;
+  margin-top: var(--slds-g-spacing-1, 0.25rem);
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
+}
+
+.c360-pl-card__meta {
+  margin-top: var(--slds-g-spacing-1, 0.25rem);
+  gap: var(--slds-g-spacing-2, 0.5rem);
+}
+
+.c360-pl-status {
+  margin: 0;
+}
+
+.c360-pl-status__icon {
+  margin-right: var(--slds-g-spacing-1, 0.25rem);
+}
+
+/* Probability and time in stage, in the opportunity tone. */
+.c360-stage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--slds-g-spacing-2, 0.5rem);
+  margin-top: var(--slds-g-spacing-2, 0.5rem);
+}
+
+/* Wide enough for a 5 % step to show. */
+.c360-stage__meter {
+  position: relative;
+  width: var(--slds-g-sizing-11, 4rem);
+  height: var(--slds-g-sizing-2, 0.5rem);
+  border-radius: var(--slds-g-radius-border-pill, 999px);
+  background: var(--c360-tone-soft);
+  overflow: hidden;
+}
+
+.c360-stage__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--c360-tone-strong);
+}
+
+.c360-stage__pct {
+  font-weight: var(--slds-g-font-weight-6, 600);
+  color: var(--slds-g-color-on-surface-3, #181818);
+}
+
+.c360-stage__days {
+  color: var(--slds-g-color-on-surface-1, #5c5c5c);
+}
+
+/* Row actions: out of the way until hovered or focused; always shown on touch. */
+.c360-hoveract {
+  margin-top: var(--slds-g-spacing-2, 0.5rem);
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.c360-pl-row:hover .c360-hoveract,
+.c360-pl-row:focus-within .c360-hoveract {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .c360-hoveract {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .c360-hoveract {
+    transition: none;
+  }
+}

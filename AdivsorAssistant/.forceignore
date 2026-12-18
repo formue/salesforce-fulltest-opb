@@ -12,3 +12,6 @@ package.xml
 **/__tests__/**
 
 node_modules/
+
+# Jest-only stand-ins for platform modules
+**/jest-mocks/**

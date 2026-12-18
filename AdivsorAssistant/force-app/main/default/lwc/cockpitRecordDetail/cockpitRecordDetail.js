@@ -1,6 +1,6 @@
 import { LightningElement, api } from "lwc";
 import getSectionRows from "@salesforce/apex/AdvisorCockpitService.getSectionRows";
-import { fmtByKind, initialsOf, DASH } from "c/cockpitFormat";
+import { fmtByKind, recordKind, toneClass, DASH } from "c/cockpitFormat";
 
 const LABELS = {
   loading: "Loading record",
@@ -23,8 +23,8 @@ const LABELS = {
   reason: "In your queue because",
   openRecord: "Open record",
   logTouchpoint: "Log touchpoint",
-  updateTask: "Update task",
-  openHousehold360: "Open in Household 360"
+  updateTask: "Edit task",
+  openHousehold360: "Open household"
 };
 
 /** Rows visible before a panel is expanded. */
@@ -39,15 +39,6 @@ const STATUS_LABEL = {
   critical: "Long overdue",
   never: "Never contacted",
   stage: ""
-};
-
-const AVATAR_CLASS = {
-  household: "c360-avatar c360-avatar_household c360-avatar_lg",
-  person: "c360-avatar c360-avatar_household c360-avatar_lg",
-  business: "c360-avatar c360-avatar_mandate c360-avatar_lg",
-  task: "c360-avatar c360-avatar_lead c360-avatar_lg",
-  prospect: "c360-avatar c360-avatar_lead c360-avatar_lg",
-  mandate: "c360-avatar c360-avatar_mandate c360-avatar_lg"
 };
 
 /**
@@ -81,12 +72,20 @@ export default class CockpitRecordDetail extends LightningElement {
     this._detail = value;
   }
 
+  /** True while the selected record loads. */
   @api loading = false;
+  /** A load error to show instead of the record. */
   @api error;
   /** True once a record has been requested, so "no record" and "gone" read differently. */
   @api requested = false;
   /** Why this record came up, carried from the queue so the context survives the click. */
   @api reason;
+  /** In My team: `owner` or `team`, from the selected row. */
+  @api relation;
+  /** "Owner", or "Team · Advisor". */
+  @api relationLabel;
+  /** Whose relation the header badge states: "You" or the advisor viewed as. */
+  @api relationPrefix;
 
   expanded = new Set();
   /** sectionKey -> rows fetched by the deep dive, replacing the summary's few. */
@@ -143,18 +142,17 @@ export default class CockpitRecordDetail extends LightningElement {
     this.dispatchEvent(new CustomEvent("taskeditrequest"));
   }
 
-  get avatarClass() {
-    return AVATAR_CLASS[this.detail?.recordType] || AVATAR_CLASS.household;
+  /**
+   * The panel takes the selected record's colour (an opportunity is green here as in
+   * every tab). Before anything loads it is the household blue, the cockpit's default.
+   */
+  get rootClass() {
+    return `c360-detail ${toneClass(this.detail?.recordType)}`;
   }
 
-  get initials() {
-    if (this.isMandate) {
-      return "★";
-    }
-    if (this.isTask) {
-      return "✓";
-    }
-    return initialsOf(this.detail?.name);
+  /** The record's standard Salesforce icon, the same one its list row shows. */
+  get kind() {
+    return recordKind(this.detail?.recordType);
   }
 
   get statusClass() {
@@ -244,8 +242,8 @@ export default class CockpitRecordDetail extends LightningElement {
     const mandates = count("mandates");
     parts.push(
       mandates
-        ? `${mandates} open ${mandates === 1 ? "mandate" : "mandates"}`
-        : "no open mandates"
+        ? `${mandates} open ${mandates === 1 ? "opportunity" : "opportunities"}`
+        : "no open opportunities"
     );
     const tasks = count("tasks");
     if (tasks) {
@@ -322,8 +320,8 @@ export default class CockpitRecordDetail extends LightningElement {
   }
 
   /**
-   * Every exit is a request, not a navigation. The container owns the confirm modal, so
-   * there is exactly one place that can take an advisor out of the cockpit.
+   * Every action is a request, not a navigation. The container opens new tasks and events
+   * as a dialog over the cockpit, and owns the one confirmation for leaving it.
    */
   request(intent, objectApiName) {
     this.dispatchEvent(

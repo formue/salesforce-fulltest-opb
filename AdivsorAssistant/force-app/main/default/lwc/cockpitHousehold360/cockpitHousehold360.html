@@ -2,22 +2,13 @@
   <!-- A targeted announcement, not a live region around the whole panel. -->
   <span class="slds-assistive-text" aria-live="polite">{announcement}</span>
 
-  <c-cockpit-task-create
-    open={taskCreateOpen}
-    saving={taskCreateSaving}
-    error={taskCreateError}
-    household-name={householdName}
-    link-options={linkOptions}
-    oncreatetask={handleCreateTask}
-    onclose={handleTaskCreateClose}
-  ></c-cockpit-task-create>
-
   <template lwc:if={showContent}>
     <!-- Keyed per household: a new family mounts fresh, so no editor left open on one
          family's opportunity or task carries over to the next. -->
     <template for:each={contentKeys} for:item="contentKey">
       <div key={contentKey} class={contentClass} aria-busy={isStale}>
         <!-- ── Header: the standard record page header ─────────────────────────── -->
+        <!-- Sticky: the name, health and actions stay in reach while the cards scroll. -->
         <div class="slds-page-header c360-h3-head">
           <div class="slds-page-header__row">
             <div class="slds-has-flexi-truncate">
@@ -59,6 +50,11 @@
                       ></lightning-icon>
                       {health.label}
                     </span>
+                    <c-cockpit-relation-badge
+                      relation={relation}
+                      label={relationLabel}
+                      prefix={relationPrefix}
+                    ></c-cockpit-relation-badge>
                     <span
                       class="slds-truncate c360-h3-head__sub"
                       title={subtitle}
@@ -110,696 +106,865 @@
               </div>
             </div>
           </div>
-
-          <!-- The four figures, each on a soft tile. -->
-          <ul class="slds-page-header__detail-row c360-h3-stats">
-            <template for:each={stats} for:item="s">
-              <li key={s.key} class="c360-h3-stat">
-                <p class="slds-text-title slds-truncate c360-h3-stat__label">
-                  {s.label}
-                </p>
-                <p class={s.valueClass} title={s.help}>{s.value}</p>
-              </li>
-            </template>
-          </ul>
         </div>
 
+        <!-- The figures, each on a soft tile. They scroll away under the sticky header;
+             the annual review can be booked here, and the next event prepared for. -->
+        <ul class="c360-h3-stats" aria-label={labels.figures}>
+          <template for:each={stats} for:item="s">
+            <li key={s.key} class={s.cssClass} data-key={s.key}>
+              <p class="slds-truncate c360-h3-stat__label">{s.label}</p>
+              <p class={s.valueClass} title={s.help}>
+                <template lwc:if={s.icon}>
+                  <lightning-icon
+                    alternative-text=""
+                    class="c360-h3-stat__kind"
+                    icon-name={s.icon}
+                    size="xx-small"
+                  ></lightning-icon>
+                </template>
+                {s.value}
+              </p>
+              <!-- Last contact split by type, one quiet line under the figure. -->
+              <template lwc:if={s.types}>
+                <ul class="c360-h3-stat__types" aria-label={s.typesLabel}>
+                  <template for:each={s.types} for:item="t">
+                    <li
+                      key={t.key}
+                      class="c360-h3-stat__type"
+                      aria-hidden="true"
+                      title={t.text}
+                    >
+                      <lightning-icon
+                        alternative-text=""
+                        icon-name={t.icon}
+                        size="xx-small"
+                      ></lightning-icon>
+                      <span class="slds-truncate">{t.when}</span>
+                    </li>
+                  </template>
+                </ul>
+              </template>
+              <template lwc:if={s.actionLabel}>
+                <button
+                  type="button"
+                  class="slds-button c360-h3-stat__act"
+                  data-stat={s.key}
+                  title={s.actionTitle}
+                  onclick={handleStatAction}
+                >
+                  <lightning-icon
+                    alternative-text=""
+                    icon-name={s.actionIcon}
+                    size="xx-small"
+                    class="c360-h3-stat__act-icon"
+                  ></lightning-icon>
+                  {s.actionLabel}
+                </button>
+              </template>
+            </li>
+          </template>
+        </ul>
+
         <!-- ── Bucket 1: Focus — the one next step and the on-request briefing ─── -->
-        <section class="c360-bucket" aria-labelledby="c360-b-focus">
+        <section class={buckets.focus.cssClass} aria-labelledby="c360-b-focus">
           <div class="c360-bucket__head">
-            <lightning-icon
-              alternative-text=""
-              class="c360-bucket__icon"
-              icon-name="utility:target"
-              size="x-small"
-            ></lightning-icon>
+            <!-- The title folds the whole bucket; the summary beside it stays. -->
             <h2
               id="c360-b-focus"
               class="slds-text-title_caps c360-bucket__title"
             >
-              {labels.bucketFocus}
+              <button
+                type="button"
+                class="slds-button_reset c360-fold"
+                aria-expanded={buckets.focus.expanded}
+                data-bucket="focus"
+                onclick={handleToggleBucket}
+              >
+                <lightning-icon
+                  alternative-text=""
+                  class="c360-fold__chevron"
+                  icon-name={buckets.focus.chevron}
+                  size="xx-small"
+                ></lightning-icon>
+                <lightning-icon
+                  alternative-text=""
+                  class="c360-bucket__icon"
+                  icon-name="utility:target"
+                  size="x-small"
+                ></lightning-icon>
+                <span>{labels.bucketFocus}</span>
+              </button>
             </h2>
           </div>
-          <div class={nextAction.cssClass} role="status">
-            <div class="slds-media__figure">
-              <lightning-icon
-                alternative-text=""
-                icon-name={nextAction.icon}
-                variant={nextAction.variant}
-                size="small"
-              ></lightning-icon>
-            </div>
-            <div class="slds-media__body">
-              <p class="slds-text-title c360-h3-next__label">
-                {labels.nextLabel}
-              </p>
-              <p class="slds-text-heading_small c360-h3-next__title">
-                {nextAction.title}
-              </p>
-              <p class="slds-text-body_small c360-h3-next__body">
-                {nextAction.body}
-              </p>
-            </div>
-            <template lwc:if={nextAction.action}>
-              <div class="slds-media__figure slds-media__figure_reverse">
-                <lightning-button
-                  class="c360-h3-next__go"
-                  variant="brand"
-                  label={nextAction.actionLabel}
-                  onclick={handleNextAction}
-                ></lightning-button>
+          <template lwc:if={buckets.focus.open}>
+            <div class={nextAction.cssClass} role="status">
+              <div class="slds-media__figure">
+                <lightning-icon
+                  alternative-text=""
+                  icon-name={nextAction.icon}
+                  variant={nextAction.variant}
+                  size="small"
+                ></lightning-icon>
               </div>
-            </template>
-          </div>
-          <c-cockpit-household-summary
-            class="c360-h3-ai"
-            household-id={overview.id}
-            household-name={overview.name}
-          ></c-cockpit-household-summary>
+              <div class="slds-media__body">
+                <p class="slds-text-title c360-h3-next__label">
+                  {labels.nextLabel}
+                </p>
+                <p class="slds-text-heading_small c360-h3-next__title">
+                  {nextAction.title}
+                </p>
+                <p class="slds-text-body_small c360-h3-next__body">
+                  {nextAction.body}
+                </p>
+              </div>
+              <template lwc:if={nextAction.action}>
+                <div class="slds-media__figure slds-media__figure_reverse">
+                  <lightning-button
+                    class="c360-h3-next__go"
+                    variant="brand"
+                    label={nextAction.actionLabel}
+                    onclick={handleNextAction}
+                  ></lightning-button>
+                </div>
+              </template>
+            </div>
+            <c-cockpit-household-summary
+              class="c360-h3-ai"
+              household-id={overview.id}
+              household-name={overview.name}
+              onstepaction={handleStepAction}
+            ></c-cockpit-household-summary>
+          </template>
         </section>
 
-        <!-- ── Bucket 2: Clients & pipeline ──────────────────────────────────── -->
-        <section class="c360-bucket" aria-labelledby="c360-b-clients">
+        <!-- ── Bucket 2: Customers & pipeline ─────────────────────────────────── -->
+        <section
+          class={buckets.clients.cssClass}
+          aria-labelledby="c360-b-clients"
+        >
           <div class="c360-bucket__head">
-            <lightning-icon
-              alternative-text=""
-              class="c360-bucket__icon"
-              icon-name="utility:moneybag"
-              size="x-small"
-            ></lightning-icon>
+            <!-- The title folds the whole bucket; the summary beside it stays. -->
             <h2
               id="c360-b-clients"
               class="slds-text-title_caps c360-bucket__title"
             >
-              {labels.bucketClients}
+              <button
+                type="button"
+                class="slds-button_reset c360-fold"
+                aria-expanded={buckets.clients.expanded}
+                data-bucket="clients"
+                onclick={handleToggleBucket}
+              >
+                <lightning-icon
+                  alternative-text=""
+                  class="c360-fold__chevron"
+                  icon-name={buckets.clients.chevron}
+                  size="xx-small"
+                ></lightning-icon>
+                <lightning-icon
+                  alternative-text=""
+                  class="c360-bucket__icon"
+                  icon-name="utility:moneybag"
+                  size="x-small"
+                ></lightning-icon>
+                <span>{labels.bucketClients}</span>
+              </button>
             </h2>
             <p class="slds-text-body_small c360-bucket__summary">
               {bucketSummaries.clients}
             </p>
           </div>
-          <div class="c360-bucket__grid">
-            <!-- Members & accounts -->
-            <article
-              class="slds-card c360-sec c360-sec_accounts"
-              data-section="accounts"
-            >
-              <div class="slds-card__header slds-grid c360-sec__head">
-                <header
-                  class="slds-media slds-media_center slds-has-flexi-truncate"
-                >
-                  <div class="slds-media__figure">
-                    <lightning-icon
-                      alternative-text=""
-                      icon-name="standard:account"
-                      size="small"
-                    ></lightning-icon>
-                  </div>
-                  <div class="slds-media__body">
-                    <h3 class="slds-card__header-title c360-sec__title">
-                      {labels.secAccounts}
-                    </h3>
-                  </div>
-                </header>
-                <template lwc:if={sectionBadges.accounts}>
-                  <span class="slds-badge slds-badge_lightest slds-no-flex"
-                    >{sectionBadges.accounts}</span
+          <template lwc:if={buckets.clients.open}>
+            <div class="c360-bucket__grid">
+              <!-- Members & accounts -->
+              <article
+                class="slds-card c360-sec c360-sec_accounts c360-tone_household"
+                data-section="accounts"
+              >
+                <div class="slds-card__header slds-grid c360-sec__head">
+                  <header
+                    class="slds-media slds-media_center slds-has-flexi-truncate"
                   >
-                </template>
-              </div>
-              <div class="slds-card__body c360-sec__body">
-                <template lwc:if={hasAccounts}>
-                  <table
-                    class="slds-table slds-table_bordered slds-table_cell-buffer c360-h3-table c360-h3-accounts"
-                    aria-label={labels.secAccounts}
-                  >
-                    <thead>
-                      <tr>
-                        <th scope="col">{labels.colMember}</th>
-                        <th scope="col">{labels.colAccount}</th>
-                        <th scope="col">{labels.colStatus}</th>
-                        <th scope="col" class="c360-h3-num">
-                          {labels.colBalance}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <template for:each={visibleAccounts} for:item="a">
-                        <tr
-                          key={a.key}
-                          class="slds-hint-parent c360-h3-account"
-                        >
-                          <th scope="row">
-                            <template lwc:if={a.id}>
-                              <button
-                                type="button"
-                                class="slds-button slds-truncate c360-h3-link"
-                                title={a.member}
-                                data-id={a.id}
-                                data-label={a.member}
-                                onclick={handleRowOpen}
-                              >
-                                {a.member}
-                              </button>
-                            </template>
-                            <template lwc:else>{a.member}</template>
-                            <template lwc:if={a.role}>
-                              <div
-                                class="slds-text-body_small slds-text-color_weak slds-truncate c360-h3-role"
-                                title={a.role}
-                              >
-                                {a.role}
-                              </div>
-                            </template>
-                          </th>
-                          <td>
-                            <div class={a.accountClass} title={a.account}>
-                              {a.account}
-                            </div>
-                          </td>
-                          <td>
-                            <template lwc:if={a.status}>
-                              <span
-                                class="slds-badge slds-badge_lightest c360-h3-status"
-                                title={a.status}
-                                >{a.status}</span
-                              >
-                            </template>
-                          </td>
-                          <td class="c360-h3-num">{a.balanceText}</td>
-                        </tr>
-                      </template>
-                    </tbody>
-                  </table>
-                  <template lwc:if={accountsFootnote}>
-                    <p
-                      class="c360-h3-foot slds-text-body_small slds-text-color_weak"
+                    <div class="slds-media__figure">
+                      <lightning-icon
+                        alternative-text=""
+                        icon-name="standard:account"
+                        size="small"
+                      ></lightning-icon>
+                    </div>
+                    <div class="slds-media__body">
+                      <h3 class="slds-card__header-title c360-sec__title">
+                        {labels.secAccounts}
+                      </h3>
+                    </div>
+                  </header>
+                  <template lwc:if={sectionBadges.accounts}>
+                    <span class="slds-badge slds-badge_lightest slds-no-flex"
+                      >{sectionBadges.accounts}</span
                     >
-                      {accountsFootnote}
-                    </p>
                   </template>
-                </template>
-                <template lwc:else>
-                  <p class="c360-h3-empty slds-text-color_weak">
-                    {labels.noMembers}
-                  </p>
-                </template>
-              </div>
-              <template lwc:if={more.accounts}>
-                <footer class="slds-card__footer c360-sec__foot">
-                  <lightning-button
-                    class="c360-sec__more"
-                    variant="base"
-                    label={more.accounts}
-                    data-section="accounts"
-                    onclick={handleToggleSection}
-                  ></lightning-button>
-                </footer>
-              </template>
-            </article>
-
-            <!-- Open opportunities -->
-            <article
-              class="slds-card c360-sec c360-sec_opps"
-              data-section="opps"
-            >
-              <div class="slds-card__header slds-grid c360-sec__head">
-                <header
-                  class="slds-media slds-media_center slds-has-flexi-truncate"
-                >
-                  <div class="slds-media__figure">
-                    <lightning-icon
-                      alternative-text=""
-                      icon-name="standard:opportunity"
-                      size="small"
-                    ></lightning-icon>
-                  </div>
-                  <div class="slds-media__body">
-                    <h3 class="slds-card__header-title c360-sec__title">
-                      {labels.secOpps}
-                    </h3>
-                  </div>
-                </header>
-                <div class="slds-no-flex">
-                  <lightning-button
-                    class="c360-h3-new"
-                    label={labels.newShort}
-                    title={labels.newOppMenu}
-                    icon-name="utility:add"
-                    data-action="newopp"
-                    onclick={handleNewOpp}
-                  ></lightning-button>
                 </div>
-              </div>
-              <div class="slds-card__body c360-sec__body c360-sec__body_inner">
-                <template lwc:if={hasOpps}>
-                  <template for:each={visibleOpps} for:item="opp">
-                    <c-cockpit-opp-card
-                      key={opp.id}
-                      class="c360-h3-oppcard"
-                      data-id={opp.id}
-                      opp={opp}
-                      onoppsaved={handleOppSaved}
-                      onnavrequest={handleChildNav}
-                    ></c-cockpit-opp-card>
-                  </template>
-                  <template lwc:if={oppsFootnote}>
-                    <p
-                      class="c360-h3-foot slds-text-body_small slds-text-color_weak"
+                <div class="slds-card__body c360-sec__body">
+                  <template lwc:if={hasAccounts}>
+                    <table
+                      class="slds-table slds-table_bordered slds-table_cell-buffer c360-h3-table c360-h3-accounts"
+                      aria-label={labels.secAccounts}
                     >
-                      {oppsFootnote}
-                    </p>
+                      <thead>
+                        <tr>
+                          <th scope="col">{labels.colMember}</th>
+                          <th scope="col">{labels.colAccount}</th>
+                          <th scope="col">{labels.colStatus}</th>
+                          <th scope="col" class="c360-h3-num">
+                            {labels.colBalance}
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <template for:each={visibleAccounts} for:item="a">
+                          <tr
+                            key={a.key}
+                            class="slds-hint-parent c360-h3-account"
+                          >
+                            <th scope="row">
+                              <template lwc:if={a.id}>
+                                <button
+                                  type="button"
+                                  class="slds-button slds-truncate c360-h3-link"
+                                  title={a.member}
+                                  data-id={a.id}
+                                  data-label={a.member}
+                                  onclick={handleRowOpen}
+                                >
+                                  {a.member}
+                                </button>
+                              </template>
+                              <template lwc:else>{a.member}</template>
+                              <template lwc:if={a.role}>
+                                <div
+                                  class="slds-text-body_small slds-text-color_weak slds-truncate c360-h3-role"
+                                  title={a.role}
+                                >
+                                  {a.role}
+                                </div>
+                              </template>
+                            </th>
+                            <td>
+                              <div class={a.accountClass} title={a.account}>
+                                {a.account}
+                              </div>
+                            </td>
+                            <td>
+                              <template lwc:if={a.status}>
+                                <span
+                                  class="slds-badge slds-badge_lightest c360-h3-status"
+                                  title={a.status}
+                                  >{a.status}</span
+                                >
+                              </template>
+                            </td>
+                            <td class="c360-h3-num">{a.balanceText}</td>
+                          </tr>
+                        </template>
+                      </tbody>
+                    </table>
+                    <template lwc:if={accountsFootnote}>
+                      <p
+                        class="c360-h3-foot slds-text-body_small slds-text-color_weak"
+                      >
+                        {accountsFootnote}
+                      </p>
+                    </template>
                   </template>
+                  <template lwc:else>
+                    <c-cockpit-empty-state
+                      class="c360-h3-empty"
+                      heading={labels.noMembers}
+                      body={labels.noMembersBody}
+                    ></c-cockpit-empty-state>
+                  </template>
+                </div>
+                <template lwc:if={more.accounts}>
+                  <footer class="slds-card__footer c360-sec__foot">
+                    <lightning-button
+                      class="c360-sec__more"
+                      variant="base"
+                      label={more.accounts}
+                      data-section="accounts"
+                      onclick={handleToggleSection}
+                    ></lightning-button>
+                  </footer>
                 </template>
-                <template lwc:else>
-                  <p class="c360-h3-empty slds-text-color_weak">
-                    {labels.noOpps}
-                  </p>
+              </article>
+
+              <!-- Open opportunities -->
+              <article
+                class="slds-card c360-sec c360-sec_opps c360-tone_mandate"
+                data-section="opps"
+              >
+                <div class="slds-card__header slds-grid c360-sec__head">
+                  <header
+                    class="slds-media slds-media_center slds-has-flexi-truncate"
+                  >
+                    <div class="slds-media__figure">
+                      <lightning-icon
+                        alternative-text=""
+                        icon-name="standard:opportunity"
+                        size="small"
+                      ></lightning-icon>
+                    </div>
+                    <div class="slds-media__body">
+                      <h3 class="slds-card__header-title c360-sec__title">
+                        {labels.secOpps}
+                      </h3>
+                    </div>
+                  </header>
+                  <div class="slds-no-flex">
+                    <lightning-button
+                      class="c360-h3-new"
+                      label={labels.newShort}
+                      title={labels.newOppMenu}
+                      icon-name="utility:add"
+                      data-action="newopp"
+                      onclick={handleNewOpp}
+                    ></lightning-button>
+                  </div>
+                </div>
+                <div
+                  class="slds-card__body c360-sec__body c360-sec__body_inner"
+                >
+                  <template lwc:if={hasOpps}>
+                    <template for:each={visibleOpps} for:item="opp">
+                      <c-cockpit-opp-card
+                        key={opp.id}
+                        class="c360-h3-oppcard"
+                        data-id={opp.id}
+                        opp={opp}
+                        onoppsaved={handleOppSaved}
+                        onnavrequest={handleChildNav}
+                      ></c-cockpit-opp-card>
+                    </template>
+                    <template lwc:if={oppsFootnote}>
+                      <p
+                        class="c360-h3-foot slds-text-body_small slds-text-color_weak"
+                      >
+                        {oppsFootnote}
+                      </p>
+                    </template>
+                  </template>
+                  <template lwc:else>
+                    <c-cockpit-empty-state
+                      class="c360-h3-empty"
+                      heading={labels.noOpps}
+                      body={labels.noOppsBody}
+                      action-label={labels.newOppMenu}
+                      action-icon="utility:add"
+                      onemptyaction={handleNewOpp}
+                    ></c-cockpit-empty-state>
+                  </template>
+                </div>
+                <template lwc:if={more.opps}>
+                  <footer class="slds-card__footer c360-sec__foot">
+                    <lightning-button
+                      class="c360-sec__more"
+                      variant="base"
+                      label={more.opps}
+                      data-section="opps"
+                      onclick={handleToggleSection}
+                    ></lightning-button>
+                  </footer>
                 </template>
-              </div>
-              <template lwc:if={more.opps}>
-                <footer class="slds-card__footer c360-sec__foot">
-                  <lightning-button
-                    class="c360-sec__more"
-                    variant="base"
-                    label={more.opps}
-                    data-section="opps"
-                    onclick={handleToggleSection}
-                  ></lightning-button>
-                </footer>
-              </template>
-            </article>
-          </div>
+              </article>
+            </div>
+          </template>
         </section>
 
         <!-- ── Bucket 3: Follow-up & activity ────────────────────────────────── -->
-        <section class="c360-bucket" aria-labelledby="c360-b-work">
+        <section class={buckets.work.cssClass} aria-labelledby="c360-b-work">
           <div class="c360-bucket__head">
-            <lightning-icon
-              alternative-text=""
-              class="c360-bucket__icon"
-              icon-name="utility:activity"
-              size="x-small"
-            ></lightning-icon>
+            <!-- The title folds the whole bucket; the summary beside it stays. -->
             <h2
               id="c360-b-work"
               class="slds-text-title_caps c360-bucket__title"
             >
-              {labels.bucketWork}
+              <button
+                type="button"
+                class="slds-button_reset c360-fold"
+                aria-expanded={buckets.work.expanded}
+                data-bucket="work"
+                onclick={handleToggleBucket}
+              >
+                <lightning-icon
+                  alternative-text=""
+                  class="c360-fold__chevron"
+                  icon-name={buckets.work.chevron}
+                  size="xx-small"
+                ></lightning-icon>
+                <lightning-icon
+                  alternative-text=""
+                  class="c360-bucket__icon"
+                  icon-name="utility:activity"
+                  size="x-small"
+                ></lightning-icon>
+                <span>{labels.bucketWork}</span>
+              </button>
             </h2>
             <p class="slds-text-body_small c360-bucket__summary">
               {bucketSummaries.work}
             </p>
           </div>
-          <div class="c360-bucket__grid">
-            <!-- Tasks & meetings -->
-            <article
-              class="slds-card c360-sec c360-sec_tasks"
-              data-section="tasks"
-            >
-              <div class="slds-card__header slds-grid c360-sec__head">
-                <header
-                  class="slds-media slds-media_center slds-has-flexi-truncate"
-                >
-                  <div class="slds-media__figure">
-                    <lightning-icon
-                      alternative-text=""
-                      icon-name="standard:task"
-                      size="small"
-                    ></lightning-icon>
-                  </div>
-                  <div class="slds-media__body">
-                    <h3 class="slds-card__header-title c360-sec__title">
-                      {labels.secTasks}
-                    </h3>
-                  </div>
-                </header>
-                <template lwc:if={sectionBadges.tasks}>
-                  <span
-                    class="slds-badge slds-badge_lightest slds-no-flex c360-sec__badge"
-                    data-tone={sectionBadges.tasksTone}
-                    >{sectionBadges.tasks}</span
+          <template lwc:if={buckets.work.open}>
+            <div class="c360-bucket__grid">
+              <!-- Tasks & meetings -->
+              <article
+                class="slds-card c360-sec c360-sec_tasks c360-tone_task"
+                data-section="tasks"
+              >
+                <div class="slds-card__header slds-grid c360-sec__head">
+                  <header
+                    class="slds-media slds-media_center slds-has-flexi-truncate"
                   >
-                </template>
-              </div>
-              <div class="slds-card__body c360-sec__body">
-                <template lwc:if={taskError}>
-                  <p
-                    class="slds-text-color_error c360-h3-error c360-sec__pad"
-                    role="alert"
-                  >
-                    {taskError}
-                  </p>
-                </template>
-                <template lwc:if={hasTasksOrMeetings}>
-                  <template lwc:if={hasMeetings}>
-                    <h4 class="slds-text-title_caps c360-h3-subhead">
-                      {labels.meetingsTitle}
-                    </h4>
-                    <table
-                      class="slds-table slds-table_bordered slds-table_cell-buffer c360-h3-table"
-                      aria-label={labels.meetingsTitle}
+                    <div class="slds-media__figure">
+                      <lightning-icon
+                        alternative-text=""
+                        icon-name="standard:task"
+                        size="small"
+                      ></lightning-icon>
+                    </div>
+                    <div class="slds-media__body">
+                      <h3 class="slds-card__header-title c360-sec__title">
+                        {labels.secTasks}
+                      </h3>
+                    </div>
+                  </header>
+                  <template lwc:if={sectionBadges.tasks}>
+                    <span
+                      class="slds-badge slds-badge_lightest slds-no-flex c360-sec__badge"
+                      data-tone={sectionBadges.tasksTone}
+                      >{sectionBadges.tasks}</span
                     >
-                      <thead>
-                        <tr>
-                          <th scope="col">{labels.colSubject}</th>
-                          <th scope="col" class="c360-h3-col-date">
-                            {labels.colWhen}
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <template for:each={visibleMeetings} for:item="m">
-                          <tr key={m.key} class="slds-hint-parent">
-                            <th scope="row" class="c360-h3-cell-wrap">
-                              <button
-                                type="button"
-                                class="slds-button c360-h3-link"
-                                data-id={m.id}
-                                data-label={m.subject}
-                                onclick={handleRowOpen}
-                              >
-                                {m.subject}
-                              </button>
-                              <template lwc:if={m.where}>
-                                <p
-                                  class="slds-text-body_small slds-text-color_weak slds-truncate"
-                                  title={m.where}
-                                >
-                                  {m.where}
-                                </p>
-                              </template>
+                  </template>
+                </div>
+                <div class="slds-card__body c360-sec__body">
+                  <template lwc:if={taskError}>
+                    <p
+                      class="slds-text-color_error c360-h3-error c360-sec__pad"
+                      role="alert"
+                    >
+                      {taskError}
+                    </p>
+                  </template>
+                  <template lwc:if={hasTasksOrMeetings}>
+                    <template lwc:if={hasMeetings}>
+                      <h4 class="slds-text-title_caps c360-h3-subhead">
+                        {labels.meetingsTitle}
+                      </h4>
+                      <table
+                        class="slds-table slds-table_bordered slds-table_cell-buffer c360-h3-table"
+                        aria-label={labels.meetingsTitle}
+                      >
+                        <thead>
+                          <tr>
+                            <th scope="col">{labels.colSubject}</th>
+                            <th scope="col" class="c360-h3-col-date">
+                              {labels.colWhen}
                             </th>
-                            <td class="c360-h3-col-date">
-                              <template lwc:if={m.editing}>
-                                <div
-                                  class="c360-h3-dateedit"
-                                  onkeydown={handleDateKeydown}
-                                >
-                                  <lightning-input
-                                    type="datetime"
-                                    label={labels.newStart}
-                                    value={m.editValue}
-                                    data-edit={m.id}
-                                    disabled={m.editSaving}
-                                    onchange={handleDateInput}
-                                  ></lightning-input>
-                                  <div class="c360-h3-dateedit__actions">
-                                    <lightning-button
-                                      label={labels.cancelDate}
-                                      disabled={m.editSaving}
-                                      onclick={handleDateCancel}
-                                    ></lightning-button>
-                                    <lightning-button
-                                      variant="brand"
-                                      label={labels.saveDate}
-                                      data-id="date-save"
-                                      disabled={m.editSaving}
-                                      onclick={handleDateSave}
-                                    ></lightning-button>
-                                  </div>
-                                  <template lwc:if={m.editError}>
-                                    <p
-                                      class="slds-text-color_error c360-h3-error"
-                                      role="alert"
-                                    >
-                                      {m.editError}
-                                    </p>
-                                  </template>
-                                </div>
-                              </template>
-                              <template lwc:else>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <template for:each={visibleMeetings} for:item="m">
+                            <tr key={m.key} class="slds-hint-parent">
+                              <th scope="row" class="c360-h3-cell-wrap">
                                 <button
                                   type="button"
-                                  class="slds-button c360-h3-duebtn"
-                                  data-date-edit={m.id}
+                                  class="slds-button c360-h3-link"
                                   data-id={m.id}
                                   data-kind="event"
-                                  title={m.editLabel}
-                                  aria-label={m.editLabel}
-                                  onclick={handleDateEdit}
+                                  data-label={m.subject}
+                                  title={m.editTitle}
+                                  onclick={handleActivityEdit}
                                 >
-                                  {m.when}
-                                  <lightning-icon
-                                    alternative-text=""
-                                    class="c360-h3-duebtn__icon"
-                                    icon-name="utility:edit"
-                                    size="xx-small"
-                                  ></lightning-icon>
+                                  {m.subject}
                                 </button>
-                              </template>
-                            </td>
-                          </tr>
-                        </template>
-                      </tbody>
-                    </table>
-                  </template>
-
-                  <template lwc:if={hasTasks}>
-                    <h4 class="slds-text-title_caps c360-h3-subhead">
-                      {tasksHeading}
-                    </h4>
-                    <table
-                      class="slds-table slds-table_bordered slds-table_cell-buffer c360-h3-table"
-                      aria-label={labels.openTasks}
-                    >
-                      <thead>
-                        <tr>
-                          <th scope="col" class="c360-h3-col-check">
-                            <span class="slds-assistive-text"
-                              >{labels.colDone}</span
-                            >
-                          </th>
-                          <th scope="col">{labels.colSubject}</th>
-                          <th scope="col" class="c360-h3-col-date">
-                            {labels.colDue}
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <template for:each={visibleTasks} for:item="t">
-                          <tr key={t.key} class="slds-hint-parent">
-                            <td class="c360-h3-col-check">
-                              <div class="slds-checkbox">
-                                <input
-                                  type="checkbox"
-                                  class="c360-h3-check"
-                                  id={t.inputId}
-                                  data-id={t.id}
-                                  disabled={t.busy}
-                                  onchange={handleComplete}
-                                />
-                                <label
-                                  class="slds-checkbox__label"
-                                  for={t.inputId}
-                                >
-                                  <span class="slds-checkbox_faux"></span>
-                                  <span class="slds-assistive-text"
-                                    >{t.checkLabel}</span
+                                <lightning-button
+                                  class="c360-h3-prepare"
+                                  variant="base"
+                                  label={labels.prepare}
+                                  title={m.prepareLabel}
+                                  icon-name="utility:sparkles"
+                                  data-id={m.id}
+                                  onclick={handlePrepare}
+                                ></lightning-button>
+                                <template lwc:if={m.where}>
+                                  <p
+                                    class="slds-text-body_small slds-text-color_weak slds-truncate"
+                                    title={m.where}
                                   >
-                                </label>
-                              </div>
-                            </td>
-                            <!-- Subject first, who it is linked to and assigned underneath. -->
-                            <th scope="row" class="c360-h3-cell-wrap">
-                              <button
-                                type="button"
-                                class="slds-button c360-h3-link"
-                                data-id={t.id}
-                                data-label={t.subject}
-                                onclick={handleRowOpen}
-                              >
-                                {t.subject}
-                              </button>
-                              <template lwc:if={t.meta}>
-                                <p
-                                  class="slds-text-body_small slds-text-color_weak slds-truncate c360-h3-task__meta"
-                                  title={t.meta}
-                                >
-                                  {t.meta}
-                                </p>
-                              </template>
-                            </th>
-                            <td class="c360-h3-col-date">
-                              <template lwc:if={t.editing}>
-                                <div
-                                  class="c360-h3-dateedit"
-                                  onkeydown={handleDateKeydown}
-                                >
-                                  <lightning-input
-                                    type="date"
-                                    label={labels.newDue}
-                                    value={t.editValue}
-                                    data-edit={t.id}
-                                    disabled={t.editSaving}
-                                    onchange={handleDateInput}
-                                  ></lightning-input>
-                                  <div class="c360-h3-dateedit__actions">
-                                    <lightning-button
-                                      label={labels.cancelDate}
-                                      disabled={t.editSaving}
-                                      onclick={handleDateCancel}
-                                    ></lightning-button>
-                                    <lightning-button
-                                      variant="brand"
-                                      label={labels.saveDate}
-                                      data-id="date-save"
-                                      disabled={t.editSaving}
-                                      onclick={handleDateSave}
-                                    ></lightning-button>
+                                    {m.where}
+                                  </p>
+                                </template>
+                              </th>
+                              <td class="c360-h3-col-date">
+                                <template lwc:if={m.editing}>
+                                  <div
+                                    class="c360-h3-dateedit"
+                                    onkeydown={handleDateKeydown}
+                                  >
+                                    <lightning-input
+                                      type="datetime"
+                                      label={labels.newStart}
+                                      value={m.editValue}
+                                      data-edit={m.id}
+                                      disabled={m.editSaving}
+                                      onchange={handleDateInput}
+                                    ></lightning-input>
+                                    <div class="c360-h3-dateedit__actions">
+                                      <lightning-button
+                                        label={labels.cancelDate}
+                                        disabled={m.editSaving}
+                                        onclick={handleDateCancel}
+                                      ></lightning-button>
+                                      <lightning-button
+                                        variant="brand"
+                                        label={labels.saveDate}
+                                        data-id="date-save"
+                                        disabled={m.editSaving}
+                                        onclick={handleDateSave}
+                                      ></lightning-button>
+                                    </div>
+                                    <template lwc:if={m.editError}>
+                                      <p
+                                        class="slds-text-color_error c360-h3-error"
+                                        role="alert"
+                                      >
+                                        {m.editError}
+                                      </p>
+                                    </template>
                                   </div>
-                                  <template lwc:if={t.editError}>
-                                    <p
-                                      class="slds-text-color_error c360-h3-error"
-                                      role="alert"
+                                </template>
+                                <template lwc:else>
+                                  <button
+                                    type="button"
+                                    class="slds-button c360-h3-duebtn"
+                                    data-date-edit={m.id}
+                                    data-id={m.id}
+                                    data-kind="event"
+                                    title={m.editLabel}
+                                    aria-label={m.editLabel}
+                                    onclick={handleDateEdit}
+                                  >
+                                    {m.when}
+                                    <lightning-icon
+                                      alternative-text=""
+                                      class="c360-h3-duebtn__icon"
+                                      icon-name="utility:edit"
+                                      size="xx-small"
+                                    ></lightning-icon>
+                                  </button>
+                                </template>
+                              </td>
+                            </tr>
+                          </template>
+                        </tbody>
+                      </table>
+                    </template>
+
+                    <template lwc:if={hasTasks}>
+                      <h4 class="slds-text-title_caps c360-h3-subhead">
+                        {tasksHeading}
+                      </h4>
+                      <table
+                        class="slds-table slds-table_bordered slds-table_cell-buffer c360-h3-table"
+                        aria-label={labels.openTasks}
+                      >
+                        <thead>
+                          <tr>
+                            <th scope="col" class="c360-h3-col-check">
+                              <span class="slds-assistive-text"
+                                >{labels.colDone}</span
+                              >
+                            </th>
+                            <th scope="col">{labels.colSubject}</th>
+                            <th scope="col" class="c360-h3-col-date">
+                              {labels.colDue}
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <template for:each={visibleTasks} for:item="t">
+                            <tr key={t.key} class="slds-hint-parent">
+                              <td class="c360-h3-col-check">
+                                <div class="slds-checkbox">
+                                  <input
+                                    type="checkbox"
+                                    class="c360-h3-check"
+                                    id={t.inputId}
+                                    data-id={t.id}
+                                    disabled={t.busy}
+                                    onchange={handleComplete}
+                                  />
+                                  <label
+                                    class="slds-checkbox__label"
+                                    for={t.inputId}
+                                  >
+                                    <span class="slds-checkbox_faux"></span>
+                                    <span class="slds-assistive-text"
+                                      >{t.checkLabel}</span
                                     >
-                                      {t.editError}
-                                    </p>
-                                  </template>
+                                  </label>
                                 </div>
-                              </template>
-                              <template lwc:else>
-                                <!-- The date is the button: it is what you click to change. -->
+                              </td>
+                              <!-- Subject first, who it is linked to and assigned underneath. -->
+                              <th scope="row" class="c360-h3-cell-wrap">
                                 <button
                                   type="button"
-                                  class="slds-button c360-h3-duebtn"
-                                  data-date-edit={t.id}
+                                  class="slds-button c360-h3-link"
                                   data-id={t.id}
                                   data-kind="task"
-                                  title={t.dueTitle}
-                                  aria-label={t.editLabel}
-                                  onclick={handleDateEdit}
+                                  data-label={t.subject}
+                                  title={t.editTitle}
+                                  onclick={handleActivityEdit}
                                 >
-                                  <span class={t.dueClass}>{t.dueText}</span>
-                                  <lightning-icon
-                                    alternative-text=""
-                                    class="c360-h3-duebtn__icon"
-                                    icon-name="utility:edit"
-                                    size="xx-small"
-                                  ></lightning-icon>
+                                  {t.subject}
                                 </button>
-                              </template>
-                            </td>
-                          </tr>
-                        </template>
-                      </tbody>
-                    </table>
-                    <template lwc:if={tasksFootnote}>
-                      <p
-                        class="c360-h3-foot slds-text-body_small slds-text-color_weak c360-sec__pad"
-                      >
-                        {tasksFootnote}
-                      </p>
+                                <template lwc:if={t.meta}>
+                                  <p
+                                    class="slds-text-body_small slds-text-color_weak slds-truncate c360-h3-task__meta"
+                                    title={t.meta}
+                                  >
+                                    {t.meta}
+                                  </p>
+                                </template>
+                              </th>
+                              <td class="c360-h3-col-date">
+                                <template lwc:if={t.editing}>
+                                  <div
+                                    class="c360-h3-dateedit"
+                                    onkeydown={handleDateKeydown}
+                                  >
+                                    <lightning-input
+                                      type="date"
+                                      label={labels.newDue}
+                                      value={t.editValue}
+                                      data-edit={t.id}
+                                      disabled={t.editSaving}
+                                      onchange={handleDateInput}
+                                    ></lightning-input>
+                                    <div class="c360-h3-dateedit__actions">
+                                      <lightning-button
+                                        label={labels.cancelDate}
+                                        disabled={t.editSaving}
+                                        onclick={handleDateCancel}
+                                      ></lightning-button>
+                                      <lightning-button
+                                        variant="brand"
+                                        label={labels.saveDate}
+                                        data-id="date-save"
+                                        disabled={t.editSaving}
+                                        onclick={handleDateSave}
+                                      ></lightning-button>
+                                    </div>
+                                    <template lwc:if={t.editError}>
+                                      <p
+                                        class="slds-text-color_error c360-h3-error"
+                                        role="alert"
+                                      >
+                                        {t.editError}
+                                      </p>
+                                    </template>
+                                  </div>
+                                </template>
+                                <template lwc:else>
+                                  <!-- The date is the button: it is what you click to change. -->
+                                  <button
+                                    type="button"
+                                    class="slds-button c360-h3-duebtn"
+                                    data-date-edit={t.id}
+                                    data-id={t.id}
+                                    data-kind="task"
+                                    title={t.dueTitle}
+                                    aria-label={t.editLabel}
+                                    onclick={handleDateEdit}
+                                  >
+                                    <span class={t.dueClass}>{t.dueText}</span>
+                                    <lightning-icon
+                                      alternative-text=""
+                                      class="c360-h3-duebtn__icon"
+                                      icon-name="utility:edit"
+                                      size="xx-small"
+                                    ></lightning-icon>
+                                  </button>
+                                </template>
+                              </td>
+                            </tr>
+                          </template>
+                        </tbody>
+                      </table>
+                      <template lwc:if={tasksFootnote}>
+                        <p
+                          class="c360-h3-foot slds-text-body_small slds-text-color_weak c360-sec__pad"
+                        >
+                          {tasksFootnote}
+                        </p>
+                      </template>
                     </template>
                   </template>
+                  <template lwc:else>
+                    <c-cockpit-empty-state
+                      class="c360-h3-empty"
+                      illustration="done"
+                      heading={labels.noTasks}
+                      body={labels.noTasksBody}
+                      action-label={labels.newTask}
+                      action-icon="utility:add"
+                      onemptyaction={handleNewTask}
+                    ></c-cockpit-empty-state>
+                  </template>
+                </div>
+                <template lwc:if={more.tasks}>
+                  <footer class="slds-card__footer c360-sec__foot">
+                    <lightning-button
+                      class="c360-sec__more"
+                      variant="base"
+                      label={more.tasks}
+                      data-section="tasks"
+                      onclick={handleToggleSection}
+                    ></lightning-button>
+                  </footer>
                 </template>
-                <template lwc:else>
-                  <p class="c360-h3-empty slds-text-color_weak c360-sec__pad">
-                    {labels.noTasks}
-                  </p>
-                </template>
-              </div>
-              <template lwc:if={more.tasks}>
-                <footer class="slds-card__footer c360-sec__foot">
-                  <lightning-button
-                    class="c360-sec__more"
-                    variant="base"
-                    label={more.tasks}
-                    data-section="tasks"
-                    onclick={handleToggleSection}
-                  ></lightning-button>
-                </footer>
-              </template>
-            </article>
+              </article>
 
-            <!-- Activity timeline -->
-            <article
-              class="slds-card c360-sec c360-sec_activity"
-              data-section="activity"
-            >
-              <div class="slds-card__header slds-grid c360-sec__head">
-                <header
-                  class="slds-media slds-media_center slds-has-flexi-truncate"
+              <!-- Activity timeline -->
+              <article
+                class="slds-card c360-sec c360-sec_activity c360-tone_neutral"
+                data-section="activity"
+              >
+                <div class="slds-card__header slds-grid c360-sec__head">
+                  <header
+                    class="slds-media slds-media_center slds-has-flexi-truncate"
+                  >
+                    <div class="slds-media__figure">
+                      <lightning-icon
+                        alternative-text=""
+                        icon-name="standard:timeslot"
+                        size="small"
+                      ></lightning-icon>
+                    </div>
+                    <div class="slds-media__body">
+                      <h3 class="slds-card__header-title c360-sec__title">
+                        {labels.secActivity}
+                      </h3>
+                    </div>
+                  </header>
+                </div>
+                <div
+                  class="slds-card__body c360-sec__body c360-sec__body_inner"
                 >
-                  <div class="slds-media__figure">
-                    <lightning-icon
-                      alternative-text=""
-                      icon-name="standard:timeslot"
-                      size="small"
-                    ></lightning-icon>
-                  </div>
-                  <div class="slds-media__body">
-                    <h3 class="slds-card__header-title c360-sec__title">
-                      {labels.secActivity}
-                    </h3>
-                  </div>
-                </header>
-              </div>
-              <div class="slds-card__body c360-sec__body c360-sec__body_inner">
-                <template lwc:if={hasTimeline}>
-                  <ul class="slds-has-dividers_bottom-space c360-h3-timeline">
-                    <template for:each={visibleTimeline} for:item="t">
-                      <li key={t.key} class="slds-item c360-h3-timeline__item">
-                        <div class="slds-media">
-                          <div class="slds-media__figure">
-                            <lightning-icon
-                              icon-name={t.icon}
-                              size="small"
-                              alternative-text={t.kindLabel}
-                            ></lightning-icon>
-                          </div>
-                          <div class="slds-media__body slds-has-flexi-truncate">
-                            <div class="slds-grid slds-grid_align-spread">
-                              <button
-                                type="button"
-                                class="slds-button slds-truncate c360-h3-link"
-                                title={t.title}
-                                data-id={t.id}
-                                data-label={t.title}
-                                onclick={handleRowOpen}
-                              >
-                                {t.title}
-                              </button>
-                              <p class="slds-timeline__date slds-no-flex">
-                                {t.date}
-                              </p>
+                  <template lwc:if={showTimelineFilters}>
+                    <div
+                      class="slds-button-group c360-h3-tlfilter"
+                      role="group"
+                      aria-label={labels.timelineFilter}
+                    >
+                      <template for:each={timelineFilters} for:item="f">
+                        <button
+                          key={f.key}
+                          type="button"
+                          class={f.cssClass}
+                          data-filter={f.key}
+                          aria-pressed={f.pressed}
+                          onclick={handleTimelineFilter}
+                        >
+                          {f.label}
+                        </button>
+                      </template>
+                    </div>
+                  </template>
+                  <template lwc:if={hasTimeline}>
+                    <ul class="slds-has-dividers_bottom-space c360-h3-timeline">
+                      <template for:each={visibleTimeline} for:item="t">
+                        <li key={t.key} class={t.rowClass}>
+                          <div class="slds-media">
+                            <div class="slds-media__figure">
+                              <lightning-icon
+                                icon-name={t.icon}
+                                size="small"
+                                alternative-text={t.kindLabel}
+                              ></lightning-icon>
                             </div>
-                            <template lwc:if={t.meta}>
+                            <div
+                              class="slds-media__body slds-has-flexi-truncate"
+                            >
+                              <div class="slds-grid slds-grid_align-spread">
+                                <button
+                                  type="button"
+                                  class="slds-button slds-truncate c360-h3-link"
+                                  title={t.title}
+                                  data-id={t.id}
+                                  data-label={t.title}
+                                  onclick={handleRowOpen}
+                                >
+                                  {t.title}
+                                </button>
+                                <p class="slds-timeline__date slds-no-flex">
+                                  {t.date}
+                                </p>
+                              </div>
                               <p
-                                class="slds-text-body_small slds-text-color_weak slds-truncate"
+                                class="slds-text-body_small slds-text-color_weak slds-truncate c360-h3-timeline__meta"
                               >
+                                <span
+                                  class="slds-badge c360-tone-badge c360-h3-kind"
+                                  >{t.kindLabel}</span
+                                >
                                 {t.meta}
                               </p>
-                            </template>
+                            </div>
                           </div>
-                        </div>
-                      </li>
-                    </template>
-                  </ul>
-                  <p
-                    class="c360-h3-foot slds-text-body_small slds-text-color_weak"
-                  >
-                    {labels.timelineNote}
-                  </p>
+                        </li>
+                      </template>
+                    </ul>
+                    <p
+                      class="c360-h3-foot slds-text-body_small slds-text-color_weak"
+                    >
+                      {labels.timelineNote}
+                    </p>
+                  </template>
+                  <template lwc:elseif={timelineFiltered}>
+                    <c-cockpit-empty-state
+                      class="c360-h3-empty"
+                      illustration="search"
+                      heading={labels.noTimelineMatch}
+                      action-label={labels.showAllActivity}
+                      onemptyaction={handleTimelineReset}
+                    ></c-cockpit-empty-state>
+                  </template>
+                  <template lwc:else>
+                    <c-cockpit-empty-state
+                      class="c360-h3-empty"
+                      heading={labels.noTimeline}
+                      body={labels.noTimelineBody}
+                      action-label={labels.logCall}
+                      action-icon="utility:call"
+                      onemptyaction={handleLogCall}
+                    ></c-cockpit-empty-state>
+                  </template>
+                </div>
+                <template lwc:if={more.activity}>
+                  <footer class="slds-card__footer c360-sec__foot">
+                    <lightning-button
+                      class="c360-sec__more"
+                      variant="base"
+                      label={more.activity}
+                      data-section="activity"
+                      onclick={handleToggleSection}
+                    ></lightning-button>
+                  </footer>
                 </template>
-                <template lwc:else>
-                  <p class="c360-h3-empty slds-text-color_weak">
-                    {labels.noTimeline}
-                  </p>
-                </template>
-              </div>
-              <template lwc:if={more.activity}>
-                <footer class="slds-card__footer c360-sec__foot">
-                  <lightning-button
-                    class="c360-sec__more"
-                    variant="base"
-                    label={more.activity}
-                    data-section="activity"
-                    onclick={handleToggleSection}
-                  ></lightning-button>
-                </footer>
-              </template>
-            </article>
-          </div>
+              </article>
+            </div>
+          </template>
         </section>
       </div>
     </template>
@@ -820,18 +985,21 @@
 
   <template lwc:elseif={showSkeleton}>
     <div class="c360-h3" aria-busy="true" aria-label={labels.loading}>
-      <div class="c360-h3-skel c360-h3-skel_head"></div>
+      <c-cockpit-skeleton variant="panel" rows="1"></c-cockpit-skeleton>
       <div class="c360-bucket__grid">
-        <div class="c360-h3-skel"></div>
-        <div class="c360-h3-skel"></div>
+        <c-cockpit-skeleton rows="4"></c-cockpit-skeleton>
+        <c-cockpit-skeleton rows="4"></c-cockpit-skeleton>
       </div>
     </div>
   </template>
 
   <template lwc:else>
     <div class="slds-box c360-h3-state">
-      <p class="slds-text-heading_small c360-h3-state__title">{labels.pick}</p>
-      <p class="slds-text-color_weak">{labels.pickBody}</p>
+      <c-cockpit-empty-state
+        illustration="search"
+        heading={labels.pick}
+        body={labels.pickBody}
+      ></c-cockpit-empty-state>
     </div>
   </template>
 </template>

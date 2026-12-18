@@ -2,14 +2,9 @@ import { createElement } from "lwc";
 import CockpitHousehold360 from "c/cockpitHousehold360";
 import getHouseholdOverview from "@salesforce/apex/AdvisorCockpitService.getHouseholdOverview";
 import { updateRecord } from "lightning/uiRecordApi";
-import createTask from "@salesforce/apex/AdvisorCockpitService.createTask";
+import CockpitActivityModal from "c/cockpitActivityModal";
 import rescheduleEvent from "@salesforce/apex/AdvisorCockpitService.rescheduleEvent";
 
-jest.mock(
-  "@salesforce/apex/AdvisorCockpitService.createTask",
-  () => ({ default: jest.fn() }),
-  { virtual: true }
-);
 jest.mock(
   "@salesforce/apex/AdvisorCockpitService.rescheduleEvent",
   () => ({ default: jest.fn() }),
@@ -125,6 +120,7 @@ describe("c-cockpit-household360", () => {
       document.body.removeChild(document.body.firstChild);
     }
     jest.clearAllMocks();
+    window.localStorage.clear();
   });
 
   it("reads the household it is given", async () => {
@@ -138,9 +134,7 @@ describe("c-cockpit-household360", () => {
   it("asks the advisor to pick a household when none is given", async () => {
     const el = mount(null);
     await flush();
-    expect(q(el, ".c360-h3-state__title").textContent).toBe(
-      "Select a household"
-    );
+    expect(q(el, "c-cockpit-empty-state").heading).toBe("Select a household");
   });
 
   it("renders the record header, the four figures and the four sections", async () => {
@@ -161,7 +155,8 @@ describe("c-cockpit-household360", () => {
       "Last contact",
       "Assets under management",
       "Open pipeline",
-      "Next meeting"
+      "Next event",
+      "Annual review"
     ]);
     // Long overdue contact reads red — read off the same rows as the timeline.
     expect(q(el, ".c360-h3-stat__value_critical")).not.toBeNull();
@@ -173,7 +168,7 @@ describe("c-cockpit-household360", () => {
     expect(sections).toEqual([
       "Members & accounts",
       "Open opportunities",
-      "Tasks & meetings",
+      "Tasks & events",
       "Activity timeline"
     ]);
     // Each section carries its own soft tint.
@@ -184,6 +179,31 @@ describe("c-cockpit-household360", () => {
     expect(qa(el, "c-cockpit-opp-card")).toHaveLength(1);
     expect(qa(el, ".c360-h3-timeline__item")).toHaveLength(2);
     expect(qa(el, ".c360-h3-check")).toHaveLength(2);
+  });
+
+  it("colours sections, figures and timeline entries by record type", async () => {
+    const el = mount();
+    getHouseholdOverview.emit(OVERVIEW);
+    await flush();
+    // The same colour each type has in every tab; the timeline mixes types, so its
+    // header is neutral and each entry carries its own type's colour.
+    expect(q(el, ".c360-sec_accounts").className).toContain(
+      "c360-tone_household"
+    );
+    expect(q(el, ".c360-sec_opps").className).toContain("c360-tone_mandate");
+    expect(q(el, ".c360-sec_tasks").className).toContain("c360-tone_task");
+    expect(q(el, ".c360-sec_activity").className).toContain(
+      "c360-tone_neutral"
+    );
+    expect(q(el, '.c360-h3-stat[data-key="pipeline"]').className).toContain(
+      "c360-tone_mandate"
+    );
+    expect(q(el, '.c360-h3-stat[data-key="meeting"]').className).toContain(
+      "c360-tone_event"
+    );
+    const entries = qa(el, ".c360-h3-timeline__item");
+    entries.forEach((li) => expect(li.className).toMatch(/c360-tone_[a-z]+/));
+    expect(entries[0].querySelector(".c360-h3-kind").textContent).toBeTruthy();
   });
 
   describe("Sections", () => {
@@ -244,6 +264,7 @@ describe("c-cockpit-household360", () => {
       q(el, ".c360-h3-next__go").click();
       await flush();
       // The card renders once the section opens; the editor opens on the next frame.
+
       // eslint-disable-next-line @lwc/lwc/no-async-operation
       await new Promise((resolve) => requestAnimationFrame(resolve));
       await flush();
@@ -367,65 +388,78 @@ describe("c-cockpit-household360", () => {
     ]);
   });
 
-  describe("New task", () => {
-    const openDialog = async (el) => {
-      q(el, 'lightning-button[data-action="newtask"]').click();
-      await flush();
-      return q(el, "c-cockpit-task-create");
-    };
-
-    it("opens the dialog with the household and its members to link to", async () => {
-      const el = mount();
-      getHouseholdOverview.emit(OVERVIEW);
-      await flush();
-      const dialog = await openDialog(el);
-      expect(dialog.open).toBe(true);
-      expect(dialog.linkOptions).toEqual(OVERVIEW.links);
-      expect(dialog.householdName).toBe("Arvid Dale Household");
+  describe("Tasks and events in the standard dialog", () => {
+    let modal;
+    beforeEach(() => {
+      modal = jest
+        .spyOn(CockpitActivityModal, "openActivity")
+        .mockResolvedValue(undefined);
+    });
+    afterEach(() => {
+      modal.mockRestore();
     });
 
-    it("creates the task on the chosen member, then refreshes", async () => {
-      createTask.mockResolvedValue("00TNEW");
+    it("opens New Task linked to the household, with its members one tap away", async () => {
+      const el = mount();
+      const nav = jest.fn();
+      el.addEventListener("navrequest", nav);
+      getHouseholdOverview.emit(OVERVIEW);
+      await flush();
+      q(el, 'lightning-button[data-action="newtask"]').click();
+      await flush();
+      expect(modal).toHaveBeenCalledWith({
+        objectApiName: "Task",
+        defaults: { WhatId: "001A" },
+        links: OVERVIEW.links,
+        contextLabel: "Arvid Dale Household"
+      });
+      expect(nav).not.toHaveBeenCalled();
+    });
+
+    it("refreshes after a save and tells the container", async () => {
+      modal.mockResolvedValue({
+        saved: true,
+        subject: "Send the proposal",
+        objectApiName: "Task"
+      });
       const el = mount();
       const changed = jest.fn();
       el.addEventListener("datachange", changed);
       getHouseholdOverview.emit(OVERVIEW);
       await flush();
-      const dialog = await openDialog(el);
-
-      const detail = {
-        linkedId: "001P2",
-        subject: "Send the proposal",
-        dueDate: "2026-11-25",
-        description: "",
-        ownerId: "005X"
-      };
-      dialog.dispatchEvent(new CustomEvent("createtask", { detail }));
+      q(el, 'lightning-button[data-action="newtask"]').click();
       await flush();
-
-      expect(createTask).toHaveBeenCalledWith(detail);
+      await flush();
       expect(changed).toHaveBeenCalledTimes(1);
-      expect(dialog.open).toBe(false);
     });
 
-    it("keeps the dialog open and explains a failed save inside it", async () => {
-      createTask.mockRejectedValue({
-        body: { message: "Insufficient access" }
-      });
+    it("does nothing after a cancel", async () => {
       const el = mount();
+      const changed = jest.fn();
+      el.addEventListener("datachange", changed);
       getHouseholdOverview.emit(OVERVIEW);
       await flush();
-      const dialog = await openDialog(el);
-
-      dialog.dispatchEvent(
-        new CustomEvent("createtask", {
-          detail: { linkedId: "001A", subject: "X" }
-        })
-      );
+      q(el, 'lightning-button[data-action="newtask"]').click();
       await flush();
+      await flush();
+      expect(changed).not.toHaveBeenCalled();
+    });
 
-      expect(dialog.open).toBe(true);
-      expect(dialog.error).toBe("Insufficient access");
+    it("opens a task's subject for editing instead of leaving the cockpit", async () => {
+      const el = mount();
+      const nav = jest.fn();
+      el.addEventListener("navrequest", nav);
+      getHouseholdOverview.emit(OVERVIEW);
+      await flush();
+      const link = q(el, 'button.c360-h3-link[data-kind="task"]');
+      link.click();
+      await flush();
+      expect(modal).toHaveBeenCalledWith({
+        objectApiName: "Task",
+        recordId: link.dataset.id,
+        contextLabel: link.dataset.label
+      });
+      expect(nav).not.toHaveBeenCalled();
     });
   });
 
@@ -535,25 +569,28 @@ describe("c-cockpit-household360", () => {
     });
   });
 
-  it("books a meeting and creates opportunities through the navigation guard", async () => {
+  it("books an event in the dialog, and creates opportunities through the navigation guard", async () => {
+    const modal = jest
+      .spyOn(CockpitActivityModal, "openActivity")
+      .mockResolvedValue(undefined);
     const el = mount();
     const nav = jest.fn();
     el.addEventListener("navrequest", nav);
     getHouseholdOverview.emit(OVERVIEW);
     await flush();
 
-    // Book meeting lives in the header's "More actions" menu.
+    // New event lives in the header's "More actions" menu.
     q(el, "lightning-button-menu").dispatchEvent(
       new CustomEvent("select", { detail: { value: "meeting" } })
     );
-    expect(nav.mock.calls[0][0].detail).toMatchObject({
-      intent: "newActivity",
+    expect(modal.mock.calls[0][0]).toMatchObject({
       objectApiName: "Event",
-      recordId: "001A"
+      defaults: { WhatId: "001A" }
     });
+    modal.mockRestore();
 
     q(el, ".c360-h3-new").click();
-    expect(nav.mock.calls[1][0].detail).toMatchObject({
+    expect(nav.mock.calls[0][0].detail).toMatchObject({
       intent: "newRecord",
       objectApiName: "Opportunity",
       defaults: { FinServ__Household__c: "001A" }
@@ -666,6 +703,59 @@ describe("c-cockpit-household360", () => {
     expect(members).toEqual(["Kari Dale", "Arvid Dale", "Ola Dale"]);
   });
 
+  describe("Folding buckets", () => {
+    const toggle = (el, key) => q(el, `button.c360-fold[data-bucket="${key}"]`);
+
+    it("folds a bucket to its title and summary, and keeps it folded for the next family", async () => {
+      const el = mount();
+      getHouseholdOverview.emit(OVERVIEW);
+      await flush();
+      expect(toggle(el, "clients").getAttribute("aria-expanded")).toBe("true");
+      toggle(el, "clients").click();
+      await flush();
+      const clients = Array.from(qa(el, ".c360-bucket"))[1];
+      expect(clients.classList).toContain("c360-bucket_closed");
+      expect(clients.querySelector(".c360-sec")).toBeNull();
+      expect(clients.querySelector(".c360-bucket__summary")).not.toBeNull();
+      expect(toggle(el, "clients").getAttribute("aria-expanded")).toBe("false");
+      // The other buckets are untouched.
+      expect(q(el, '.c360-sec[data-section="tasks"]')).not.toBeNull();
+      expect(
+        JSON.parse(window.localStorage.getItem("c360.h360.collapsed"))
+      ).toEqual({ clients: true });
+
+      document.body.removeChild(el);
+      const next = mount("001B");
+      getHouseholdOverview.emit({ ...OVERVIEW, id: "001B" });
+      await flush();
+      expect(q(next, '.c360-sec[data-section="accounts"]')).toBeNull();
+    });
+
+    it("unfolds the bucket an action needs, without forgetting the choice", async () => {
+      window.localStorage.setItem(
+        "c360.h360.collapsed",
+        JSON.stringify({ clients: true })
+      );
+      const el = mount();
+      getHouseholdOverview.emit(OVERVIEW);
+      await flush();
+      expect(q(el, 'c-cockpit-opp-card[data-id="006A"]')).toBeNull();
+      // What to do next points at the late deal, inside the folded bucket.
+      q(el, ".c360-h3-next__go").click();
+      await flush();
+      // The card renders with the bucket; its editor opens a frame later.
+      // eslint-disable-next-line @lwc/lwc/no-async-operation
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      await flush();
+      const card = q(el, 'c-cockpit-opp-card[data-id="006A"]');
+      expect(card).not.toBeNull();
+      expect(card.shadowRoot.querySelector("lightning-input")).not.toBeNull();
+      expect(
+        JSON.parse(window.localStorage.getItem("c360.h360.collapsed"))
+      ).toEqual({ clients: true });
+    });
+  });
+
   it("groups the sections into three titled buckets", async () => {
     const el = mount();
     getHouseholdOverview.emit(OVERVIEW);
@@ -673,7 +763,7 @@ describe("c-cockpit-household360", () => {
     const buckets = Array.from(qa(el, ".c360-bucket"));
     expect(
       buckets.map((b) => b.querySelector("h2").textContent.trim())
-    ).toEqual(["Focus", "Clients & pipeline", "Follow-up & activity"]);
+    ).toEqual(["Focus", "Customers & pipeline", "Follow-up & activity"]);
     // Focus holds the next step and the briefing; the other two hold two cards each.
     expect(buckets[0].querySelector(".c360-h3-next")).not.toBeNull();
     expect(
@@ -759,5 +849,154 @@ describe("c-cockpit-household360", () => {
       h.textContent.trim()
     );
     expect(headings).toContain("Open tasks (2, 1 overdue)");
+  });
+
+  // ── Slice 21 ──────────────────────────────────────────────────────────────
+
+  const show = async (over = {}) => {
+    const el = mount("001A");
+    getHouseholdOverview.emit({ ...OVERVIEW, ...over });
+    await flush();
+    return el;
+  };
+
+  it("keeps the header sticky and the figures in their own block", async () => {
+    const el = await show();
+    const head = q(el, ".c360-h3-head");
+    expect(head).not.toBeNull();
+    // The figures are no longer inside the sticky header, so only one row sticks.
+    expect(head.querySelector(".c360-h3-stats")).toBeNull();
+    expect(q(el, ".c360-h3-stats")).not.toBeNull();
+  });
+
+  it("says when no annual review is recorded, and books one as an event", async () => {
+    const modal = jest
+      .spyOn(CockpitActivityModal, "openActivity")
+      .mockResolvedValue(undefined);
+    const el = await show({ reviewDays: null });
+    const tile = q(el, '[data-key="review"]');
+    expect(tile.querySelector(".c360-h3-stat__value").textContent.trim()).toBe(
+      "Not recorded"
+    );
+    tile.querySelector('[data-stat="review"]').click();
+    expect(modal.mock.calls[0][0]).toMatchObject({
+      objectApiName: "Event",
+      defaults: {
+        WhatId: "001A",
+        Type: "Annual Review",
+        Subject: "Annual review"
+      }
+    });
+    modal.mockRestore();
+  });
+
+  it("marks an expired annual review in the alert colour and says whose it is", async () => {
+    const el = await show({
+      reviewDays: -12,
+      reviewDate: "2026-12-02",
+      reviewSource: "Kari Dale"
+    });
+    const value = q(el, '[data-key="review"] .c360-h3-stat__value');
+    expect(value.textContent).toMatch(/Expired/);
+    expect(value.className).toMatch(/critical/);
+    expect(value.title).toContain("Kari Dale");
+    expect(value.title).toContain("trading is blocked");
+  });
+
+  it("names the type of the last contact and splits it by type", async () => {
+    const el = await show({
+      daysSinceContact: 10,
+      lastContactKind: "call",
+      lastCallDate: "2026-12-04",
+      lastEventDate: null,
+      lastEmailDate: null,
+      contactStatus: "ok"
+    });
+    const tile = q(el, '[data-key="contact"]');
+    expect(tile.querySelector(".c360-h3-stat__value").textContent).toContain(
+      "Call ·"
+    );
+    const types = Array.from(tile.querySelectorAll(".c360-h3-stat__type")).map(
+      (t) => t.title
+    );
+    expect(types[0]).toMatch(/^Call /);
+    expect(types[1]).toBe("Event not in 12 months");
+    expect(types[2]).toBe("Email not in 12 months");
+  });
+
+  it("offers Prepare on the next event and opens the AI briefing", async () => {
+    const el = await show({
+      events: [
+        {
+          id: "00U1",
+          subject: "Annual review",
+          startDateTime: "2027-01-10T09:00:00.000Z"
+        }
+      ]
+    });
+    const ai = q(el, "c-cockpit-household-summary");
+    ai.prepare = jest.fn();
+    q(el, '[data-stat="meeting"]').click();
+    expect(ai.prepare).toHaveBeenCalledTimes(1);
+    q(el, "lightning-button.c360-h3-prepare").click();
+    expect(ai.prepare).toHaveBeenCalledTimes(2);
+  });
+
+  it("filters the timeline by kind and resets with the empty state", async () => {
+    const el = await show();
+    const buttons = Array.from(qa(el, ".c360-h3-tlfilter__btn"));
+    expect(buttons.map((b) => b.textContent.trim())).toEqual([
+      "All (2)",
+      "Calls (1)",
+      "Opportunities (1)"
+    ]);
+    buttons[1].click();
+    await flush();
+    const rows = qa(el, ".c360-h3-timeline__item");
+    expect(rows).toHaveLength(1);
+    expect(
+      q(el, '.c360-h3-tlfilter__btn[data-filter="call"]').getAttribute(
+        "aria-pressed"
+      )
+    ).toBe("true");
+  });
+
+  it("shows an empty state with an action when a section is empty", async () => {
+    const el = await show({ opportunities: [], openOppCount: 0 });
+    const empties = Array.from(qa(el, "c-cockpit-empty-state"));
+    const opps = empties.find((e) => e.heading === "No open opportunities");
+    expect(opps).toBeTruthy();
+    expect(opps.actionLabel).toBe("New opportunity");
+    const nav = jest.fn();
+    el.addEventListener("navrequest", nav);
+    opps.dispatchEvent(new CustomEvent("emptyaction"));
+    expect(nav).toHaveBeenCalled();
+    expect(nav.mock.calls[0][0].detail.intent).toBe("newRecord");
+  });
+
+  it("routes an AI next step to the matching action", async () => {
+    const el = await show();
+    const ai = q(el, "c-cockpit-household-summary");
+    const log = jest.fn();
+    el.addEventListener("logrequest", log);
+    ai.dispatchEvent(
+      new CustomEvent("stepaction", { detail: { action: "call", text: "x" } })
+    );
+    expect(log).toHaveBeenCalled();
+
+    const modal = jest
+      .spyOn(CockpitActivityModal, "openActivity")
+      .mockResolvedValue(undefined);
+    ai.dispatchEvent(
+      new CustomEvent("stepaction", {
+        detail: { action: "task", text: "Send the proposal to Kari" }
+      })
+    );
+    await flush();
+    expect(modal.mock.calls[0][0]).toMatchObject({
+      objectApiName: "Task",
+      defaults: { WhatId: "001A", Subject: "Send the proposal to Kari" }
+    });
+    modal.mockRestore();
   });
 });
